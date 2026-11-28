@@ -209,6 +209,13 @@
       "linux": "48 85 F6 74 ? E9 ? ? ? ? 66 0F 1F 44 00 00 C3 CC CC CC CC CC CC CC CC CC CC CC CC CC CC CC 55 48 89 E5 41 54 41 89 F4"
     }
   },
+  "CPlayer_WeaponServices_RemovePlayerItem": {
+    "signatures": {
+      "library": "server",
+      "windows": "48 85 D2 0F 84 ? ? ? ? 48 89 5C 24 ? 57 48 83 EC ? 48 8B DA 48 8B F9 E8 ? ? ? ? 48 3B C3",
+      "linux": "48 85 F6 74 ? E9 ? ? ? ? 66 0F 1F 44 00 00 C3 CC CC CC CC CC CC CC CC CC CC CC CC CC CC CC 55 48 89 E5 41 54 41 89 F4"
+    }
+  },
   "CBaseEntity_Teleport": {
     "offsets": {
       "windows": 165,

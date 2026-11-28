@@ -97,6 +97,29 @@ public class GameTests
     }
 
     [Fact]
+    public async Task Signature_CBasePlayerPawn_RemovePlayerItem()
+    {
+        await InitializeAsync();
+
+        player.RemoveWeapons();
+        await WaitOneFrame();
+
+        var weapon = player.GiveNamedItem<CBasePlayerWeapon>("weapon_ak47");
+        Assert.NotNull(weapon);
+        Assert.Contains(pawn.WeaponServices!.MyWeapons, handle => handle.Index == weapon.Index);
+
+        pawn.RemovePlayerItem(weapon);
+
+        // Same frame on purpose: the native takes the weapon out of m_hMyWeapons synchronously,
+        // but only when it is handed the weapon services. Handed the pawn, it just queues the
+        // entity for deletion and the handle is still listed here.
+        Assert.DoesNotContain(pawn.WeaponServices.MyWeapons, handle => handle.Index == weapon.Index);
+
+        await WaitOneFrame();
+        Assert.False(weapon.IsValid);
+    }
+
+    [Fact]
     public async Task Offset_CCSPlayerController_Respawn()
     {
         await InitializeAsync();
