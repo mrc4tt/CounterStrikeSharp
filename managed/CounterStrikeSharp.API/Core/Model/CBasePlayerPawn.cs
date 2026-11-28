@@ -38,6 +38,6 @@ public partial class CBasePlayerPawn
         var weaponServices = WeaponServices
             ?? throw new InvalidOperationException("Pawn has no weapon services.");
 
-        VirtualFunctions.RemovePlayerItemFunc.Invoke(weaponServices.Handle, weapon.Handle);
+        VirtualFunctions.CPlayer_WeaponServices_RemovePlayerItemFunc.Invoke(weaponServices, weapon);
     }
 }

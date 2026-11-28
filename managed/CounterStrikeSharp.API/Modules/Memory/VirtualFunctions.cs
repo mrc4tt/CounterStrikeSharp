@@ -147,10 +147,29 @@ public static class VirtualFunctions
 
     // First argument is the pawn's CPlayer_WeaponServices (pawn.WeaponServices.Handle), NOT the pawn:
     // the native reads m_hMyWeapons / m_hActiveWeapon off it. The key keeps its historical name.
-    // Prefer CBasePlayerPawn.RemovePlayerItem, which passes the right receiver.
+    // Prefer CPlayer_WeaponServices_RemovePlayerItem below (same function, typed receiver) or
+    // CBasePlayerPawn.RemovePlayerItem.
     public static readonly MemoryFunctionVoid<IntPtr, IntPtr> RemovePlayerItemFunc =
         new(() => GameData.GetSignature("CBasePlayerPawn_RemovePlayerItem"));
     public static readonly Action<IntPtr, IntPtr> RemovePlayerItemVirtual = RemovePlayerItemFunc.Invoke;
+
+    // Same native function as RemovePlayerItemFunc under a key that names its real receiver, so
+    // passing a pawn does not compile. A gamedata.json from before the key existed (an older
+    // build's feed file, a hand-kept copy) only has the old key, which holds the same signature.
+    public static readonly MemoryFunctionVoid<CPlayer_WeaponServices, CBasePlayerWeapon> CPlayer_WeaponServices_RemovePlayerItemFunc =
+        new(() =>
+        {
+            try
+            {
+                return GameData.GetSignature("CPlayer_WeaponServices_RemovePlayerItem");
+            }
+            catch (ArgumentException)
+            {
+                return GameData.GetSignature("CBasePlayerPawn_RemovePlayerItem");
+            }
+        });
+    public static readonly Action<CPlayer_WeaponServices, CBasePlayerWeapon> CPlayer_WeaponServices_RemovePlayerItem =
+        CPlayer_WeaponServices_RemovePlayerItemFunc.Invoke;
 
     // ── Accessor shims for plugins built against fork 1.0.389-1.0.406 (rule 2 above) ──
     // Not for new code: read the field instead.

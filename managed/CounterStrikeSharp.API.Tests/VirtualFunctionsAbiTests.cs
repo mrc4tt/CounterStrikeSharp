@@ -61,6 +61,8 @@ public class VirtualFunctionsAbiTests
         { "CBaseTrigger_EndTouch", typeof(Action<CBaseTrigger, CBaseEntity>) },
         { "RemovePlayerItemFunc", typeof(MemoryFunctionVoid<IntPtr, IntPtr>) },
         { "RemovePlayerItemVirtual", typeof(Action<IntPtr, IntPtr>) },
+        { "CPlayer_WeaponServices_RemovePlayerItemFunc", typeof(MemoryFunctionVoid<CPlayer_WeaponServices, CBasePlayerWeapon>) },
+        { "CPlayer_WeaponServices_RemovePlayerItem", typeof(Action<CPlayer_WeaponServices, CBasePlayerWeapon>) },
     };
 #pragma warning restore CS0618
 
