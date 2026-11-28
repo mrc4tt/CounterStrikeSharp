@@ -145,6 +145,9 @@ public static class VirtualFunctions
         new(() => GameData.GetSignature("CBaseTrigger_EndTouch"));
     public static readonly Action<CBaseTrigger, CBaseEntity> CBaseTrigger_EndTouch = CBaseTrigger_EndTouchFunc.Invoke;
 
+    // First argument is the pawn's CPlayer_WeaponServices (pawn.WeaponServices.Handle), NOT the pawn:
+    // the native reads m_hMyWeapons / m_hActiveWeapon off it. The key keeps its historical name.
+    // Prefer CBasePlayerPawn.RemovePlayerItem, which passes the right receiver.
     public static readonly MemoryFunctionVoid<IntPtr, IntPtr> RemovePlayerItemFunc =
         new(() => GameData.GetSignature("CBasePlayerPawn_RemovePlayerItem"));
     public static readonly Action<IntPtr, IntPtr> RemovePlayerItemVirtual = RemovePlayerItemFunc.Invoke;
