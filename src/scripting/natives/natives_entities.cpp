@@ -479,6 +479,14 @@ void PrintToConsole(ScriptContext& scriptContext)
     auto index = scriptContext.GetArgument<int>(0);
     auto message = scriptContext.GetArgument<const char*>(1);
 
+    // A bot has no net channel, and the engine's ClientPrintf crashes the server on one.
+    // An out-of-range slot is dropped for the same reason.
+    const auto* player = globals::playerManager.GetPlayerBySlot(index - 1);
+    if (player == nullptr || player->IsFakeClient() || message == nullptr)
+    {
+        return;
+    }
+
     globals::engine->ClientPrintf(CPlayerSlot{ index - 1 }, message);
 }
 
