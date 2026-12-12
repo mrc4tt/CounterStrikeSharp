@@ -101,38 +101,38 @@ static void DumpSchemaCommand(const CCommand& args)
 {
     std::ofstream output(utils::GamedataDirectory() + "/schema.json");
 
-    CSchemaSystemTypeScope* pType = globals::schemaSystem->FindTypeScopeForModule(MODULE_PREFIX "server" MODULE_EXT);
-
-    auto index = pType->m_DeclaredClasses.m_Map.FirstInorder();
     std::vector<CSchemaClassInfo*> classes;
-    do
-    {
-        classes.push_back(pType->m_DeclaredClasses.m_Map.Element(index)->m_pClassInfo);
-        index = pType->m_DeclaredClasses.m_Map.NextInorder(index);
-    } while (index != pType->m_DeclaredClasses.m_Map.InvalidIndex());
-
-    index = pType->m_DeclaredEnums.m_Map.FirstInorder();
     std::vector<CSchemaEnumInfo*> enums;
-    do
-    {
-        enums.push_back(pType->m_DeclaredEnums.m_Map.Element(index)->m_pEnumInfo);
-        index = pType->m_DeclaredEnums.m_Map.NextInorder(index);
-    } while (index != pType->m_DeclaredEnums.m_Map.InvalidIndex());
+    int unbound = 0;
 
-    pType = globals::schemaSystem->GlobalTypeScope();
-    index = pType->m_DeclaredClasses.m_Map.FirstInorder();
-    do
-    {
-        classes.push_back(pType->m_DeclaredClasses.m_Map.Element(index)->m_pClassInfo);
-        index = pType->m_DeclaredClasses.m_Map.NextInorder(index);
-    } while (index != pType->m_DeclaredClasses.m_Map.InvalidIndex());
+    // A type scope also declares types it only knows by name: a field refers to them but no
+    // module registered a binding, so m_pClassInfo / m_pEnumInfo is null (Attribute_t in the
+    // global scope on 1.42.0.1). Reading m_nNumFields through that null took the server down.
+    // The for loops also cover an empty map, where the old do/while read Element(InvalidIndex).
+    auto collect = [&](CSchemaSystemTypeScope* pType) {
+        if (!pType) return;
 
-    index = pType->m_DeclaredEnums.m_Map.FirstInorder();
-    do
-    {
-        enums.push_back(pType->m_DeclaredEnums.m_Map.Element(index)->m_pEnumInfo);
-        index = pType->m_DeclaredEnums.m_Map.NextInorder(index);
-    } while (index != pType->m_DeclaredEnums.m_Map.InvalidIndex());
+        auto& classMap = pType->m_DeclaredClasses.m_Map;
+        for (auto index = classMap.FirstInorder(); index != classMap.InvalidIndex(); index = classMap.NextInorder(index))
+        {
+            auto* pDeclared = classMap.Element(index);
+            if (pDeclared && pDeclared->m_pClassInfo) classes.push_back(pDeclared->m_pClassInfo);
+            else
+                ++unbound;
+        }
+
+        auto& enumMap = pType->m_DeclaredEnums.m_Map;
+        for (auto index = enumMap.FirstInorder(); index != enumMap.InvalidIndex(); index = enumMap.NextInorder(index))
+        {
+            auto* pDeclared = enumMap.Element(index);
+            if (pDeclared && pDeclared->m_pEnumInfo) enums.push_back(pDeclared->m_pEnumInfo);
+            else
+                ++unbound;
+        }
+    };
+
+    collect(globals::schemaSystem->FindTypeScopeForModule(MODULE_PREFIX "server" MODULE_EXT));
+    collect(globals::schemaSystem->GlobalTypeScope());
 
     json j;
     j["classes"] = json::object();
@@ -177,6 +177,11 @@ static void DumpSchemaCommand(const CCommand& args)
                 { "value", field.m_nValue },
             });
         }
+    }
+
+    if (unbound > 0)
+    {
+        Msg("Skipped %d declared type(s) without a binding\n", unbound);
     }
 
     Msg("Schema dumped to %s\n", (utils::GamedataDirectory() + "/schema.json").c_str());
