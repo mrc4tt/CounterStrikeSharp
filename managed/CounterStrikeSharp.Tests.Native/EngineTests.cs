@@ -139,4 +139,20 @@ public class EngineTests
 
         Assert.True(tickedTime >= 0, $"TickedTime should be non-negative, got {tickedTime}");
     }
+
+    // The engine's ClientPrintf crashes the server when the slot belongs to a bot (no net channel),
+    // so the native drops the call. Reaching the frame after the call is the assertion.
+    [Fact]
+    public async Task PrintToConsoleOnBotDoesNotCrash()
+    {
+        var bot = await EnsureAliveBot();
+        Assert.True(bot.IsBot);
+
+        bot.PrintToConsole("PrintToConsoleOnBotDoesNotCrash");
+        NativeAPI.PrintToConsole(0, "slot below range");
+        NativeAPI.PrintToConsole(4096, "slot above range");
+
+        await WaitOneFrame();
+        Assert.True(bot.IsValid);
+    }
 }
