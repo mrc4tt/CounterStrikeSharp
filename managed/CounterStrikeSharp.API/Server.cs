@@ -71,15 +71,22 @@ namespace CounterStrikeSharp.API
                 }
                 catch (Exception e)
                 {
+                    // TerminateSelf from a background thread queues TerminateWithReason here, and that
+                    // throws this on purpose. FunctionReference skips it the same way.
+                    if ((e.InnerException ?? e) is Core.Plugin.PluginTerminationException)
+                        continue;
+
                     // Same throttle as FunctionReference: a NextFrame task that throws every
                     // tick would otherwise print a full stack 64 times a second.
                     var owner = FunctionReference.OwnerOf(task);
                     var decision = Core.Diagnostics.PluginDiagnostics.RecordError(owner,
                         owner + "|" + task.Method.Name + "|" + e.GetBaseException().GetType().Name);
+                    // Null only off-server (unit tests); Instance is set before any tick runs.
+                    var logger = Application.Instance?.Logger;
                     if (decision.LogFull)
-                        Application.Instance.Logger.LogError(e, "Error invoking callback");
+                        logger?.LogError(e, "Error invoking callback");
                     else if (decision.LogSuppressionNotice)
-                        Application.Instance.Logger.LogError(
+                        logger?.LogError(
                             "Plugin '{Owner}' tick task '{Task}' still throwing {Error} ({Count}x total). Stack suppressed.",
                             owner, task.Method.Name, e.GetBaseException().GetType().Name, decision.TimesSeen);
                 }
@@ -207,7 +214,10 @@ namespace CounterStrikeSharp.API
         /// </summary>
         public static void NextFrame(Action task)
         {
-            NextFrameAsync(task);
+            // Queued as is, not through NextFrameAsync: that stores an exception in a Task nobody
+            // holds, so it was only reported when the GC finalized the Task (late or never), with the
+            // owner guessed from the stack. Here ExecuteTickTasks logs it on the tick it happens.
+            _onTickTaskQueue.Enqueue(task);
         }
 
         /// <summary>
@@ -265,7 +275,8 @@ namespace CounterStrikeSharp.API
         /// <param name="task"></param>
         public static void NextWorldUpdate(Action task)
         {
-            NextWorldUpdateAsync(task);
+            // See NextFrame: queued as is so ExecuteTickTasks logs what it throws.
+            _onWorldUpdateTaskQueue.Enqueue(task);
         }
 
         public static void PrintToChatAll(string message)
@@ -275,15 +286,26 @@ namespace CounterStrikeSharp.API
 
         public static string GameDirectory => NativeAPI.GetGameDirectory();
 
-        private static int? _maxPlayers;
+        // Remembered per tick, not for the life of the process: the first answer is not always the
+        // final one. A listen server read before the real game is created reports 1, and with that
+        // cached GetPlayers only ever looked at slot 0 and bots were invisible. A new server restarts
+        // its tick count, so a stale value lasts one tick at most. When globals are not there yet the
+        // native throws and nothing is remembered.
+        private static int s_maxPlayersTick = int.MinValue;
+        private static int s_maxPlayers;
 
         public static int MaxPlayers
         {
             get
             {
-                _maxPlayers ??= NativeAPI.GetMaxClients();
+                var tick = TickCount;
+                if (tick == System.Threading.Volatile.Read(ref s_maxPlayersTick))
+                    return s_maxPlayers;
 
-                return _maxPlayers.Value;
+                var maxPlayers = NativeAPI.GetMaxClients();
+                s_maxPlayers = maxPlayers;
+                System.Threading.Volatile.Write(ref s_maxPlayersTick, tick);
+                return maxPlayers;
             }
         }
 
