@@ -153,4 +153,20 @@ inline bool GameverMarkerMatches(const std::string& marker, const std::string& g
     return !gameTag.empty() && marker == GameverMarker(gameTag, gamedataContents);
 }
 
+// The file was taken for `gameTag`, but the feed does not list this server's binaries among the
+// ones it is for (core/gamedata_binaries.h): Valve ships binaries again under one game version.
+// Right version, unproven binaries, so GameverMarkerMatches must not accept it - and does not,
+// here or in a core from before this existed, because the line is compared whole.
+inline std::string UnverifiedGameverMarker(const std::string& gameTag, const std::string& gamedataContents)
+{
+    return GameverMarker(gameTag, gamedataContents) + " unverified";
+}
+
+// Whether this gamedata.json was taken for `gameTag` at all, vouched for or not.
+inline bool GameverMarkerNamesBuild(const std::string& marker, const std::string& gameTag, const std::string& gamedataContents)
+{
+    return !gameTag.empty() &&
+           (marker == GameverMarker(gameTag, gamedataContents) || marker == UnverifiedGameverMarker(gameTag, gamedataContents));
+}
+
 } // namespace counterstrikesharp::gamedata

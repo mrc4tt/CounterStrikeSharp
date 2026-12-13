@@ -87,9 +87,11 @@ class ConCommandInfo
     // Created before ConVar_Register: the SDK parked a pointer to it in its static
     // ConCommandRegList, which ConVar_Unregister walks. Such a command may only be freed after that.
     bool owned_in_sdk_list = false;
-    ScriptCallback* callback_pre;
-    ScriptCallback* callback_post;
-    bool server_only;
+    // Null until set: the ConCommandInfo(bool) constructor creates no callbacks (m_global_cmd gets
+    // its pair in OnAllInitialized), and the destructor releases whatever is here.
+    ScriptCallback* callback_pre = nullptr;
+    ScriptCallback* callback_post = nullptr;
+    bool server_only = false;
 };
 
 class ConCommandManager : public GlobalClass
