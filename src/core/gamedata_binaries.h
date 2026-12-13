@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <functional>
 #include <string>
 #include <vector>
@@ -145,6 +146,32 @@ HoldBack(Verdict verdict, bool currentIsForThisBuild, const nlohmann::json& curr
 {
     if (verdict != Verdict::Differ || !currentIsForThisBuild) return {};
     return ChangedOffsets(current, incoming, platform);
+}
+
+// A vouched marker says gamedata.json is for the binaries the server had when the updater last
+// compared them. The updater does not get that far on every start (feed unreachable, updates
+// off), and a game update under the same version would then leave the vouch standing on other
+// binaries. So what was compared is recorded beside the marker, by size and modification time:
+//
+//   { "game/csgo/bin/linuxsteamrt64/libserver.so": { "size": 123, "modified": 456 }, ... }
+//
+// and the marker only counts while every one of those files is still that file. Nothing recorded
+// (a manifest without binary sets, a marker from before this existed): as before.
+// statOf(path, size, modified) -> false when the file cannot be read.
+inline bool Unchanged(const nlohmann::json& recorded, const std::function<bool(const std::string&, std::uint64_t&, std::int64_t&)>& statOf)
+{
+    if (!recorded.is_object()) return true;
+    for (const auto& [path, entry] : recorded.items())
+    {
+        if (!SafePath(path) || !entry.is_object() || !entry.contains("size") || !entry["size"].is_number_integer() ||
+            !entry.contains("modified") || !entry["modified"].is_number_integer())
+            return false;
+        std::uint64_t size = 0;
+        std::int64_t modified = 0;
+        if (!statOf(path, size, modified)) return false;
+        if (size != entry["size"].get<std::uint64_t>() || modified != entry["modified"].get<std::int64_t>()) return false;
+    }
+    return true;
 }
 
 inline const char* VerdictName(Verdict verdict)

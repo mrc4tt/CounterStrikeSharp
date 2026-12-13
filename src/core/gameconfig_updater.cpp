@@ -829,16 +829,54 @@ std::string ReadWholeFile(const std::string& path)
 
 std::string GameverPath() { return utils::GamedataDirectory() + "/gamedata.gamever"; }
 
+// Beside the marker: the binaries a vouch was given on, by size and modification time
+// (gamedata_binaries::Unchanged).
+std::string GameverBinariesPath() { return utils::GamedataDirectory() + "/gamedata.gamever.binaries"; }
+
+// GameDirectory() is <install>/game/csgo; a manifest spells binary paths from <install>.
+std::filesystem::path InstallRoot()
+{
+    auto game = std::filesystem::path(utils::GameDirectory()).lexically_normal();
+    if (!game.has_filename()) game = game.parent_path();
+    return game.parent_path().parent_path();
+}
+
+bool StatBinary(const std::string& relative, std::uint64_t& size, std::int64_t& modified)
+{
+    std::error_code ec;
+    const auto path = InstallRoot() / relative;
+    size = static_cast<std::uint64_t>(std::filesystem::file_size(path, ec));
+    if (ec) return false;
+    modified = static_cast<std::int64_t>(std::filesystem::last_write_time(path, ec).time_since_epoch().count());
+    return !ec;
+}
+
 // Records that gamedata.json, as it is on disk now, was generated for `gameTag` (see
 // gamedata::GameverMarker). Without a confirmed tag the marker is removed instead: a file the
 // updater cannot vouch for must not keep an older vouch. `binariesVouched` false: right game
 // version, but for binaries the feed does not list this server's among (ServerBinaries below);
 // the marker then names the build without granting vtable-fallback trust.
-void RecordGamedataBuild(const std::string& gameTag, const std::string& gamedataPath, bool binariesVouched = true)
+// `comparedBinaries`: the files a Match was given on (ServerBinaries); the vouch then holds only
+// while they are unchanged. Empty (nothing compared, or not vouched) removes an older record.
+void RecordGamedataBuild(const std::string& gameTag,
+                         const std::string& gamedataPath,
+                         bool binariesVouched = true,
+                         const nlohmann::json& comparedBinaries = nlohmann::json())
 {
     std::error_code ec;
     if (gameTag.empty())
     {
+        std::filesystem::remove(GameverPath(), ec);
+        std::filesystem::remove(GameverBinariesPath(), ec);
+        return;
+    }
+
+    std::string binariesError;
+    if (!binariesVouched || !comparedBinaries.is_object() || comparedBinaries.empty()) std::filesystem::remove(GameverBinariesPath(), ec);
+    else if (!WriteAtomically(GameverBinariesPath(), comparedBinaries.dump(1) + "\n", binariesError))
+    {
+        // Without the record the vouch would outlive a rebuild: do not give one.
+        CSSHARP_CORE_WARN("Could not record the binaries the gamedata was checked on ({}); vtable fallbacks stay off", binariesError);
         std::filesystem::remove(GameverPath(), ec);
         return;
     }
@@ -854,7 +892,8 @@ void RecordGamedataBuild(const std::string& gameTag, const std::string& gamedata
 // Hashing them (about 70 MiB) costs a few hundred ms of start-up, so each sha256 is kept in
 // gamedata/binaries.cache and reused for as long as the file's size and modification time stand;
 // a game update rewrites the files and so the entries.
-gamedata_binaries::Result ServerBinaries(const nlohmann::json& manifest)
+// `compared`: filled with { path: { size, modified } } of every file that was hashed.
+gamedata_binaries::Result ServerBinaries(const nlohmann::json& manifest, nlohmann::json* compared = nullptr)
 {
 #ifdef _WIN32
     constexpr auto platform = "windows";
@@ -863,10 +902,7 @@ gamedata_binaries::Result ServerBinaries(const nlohmann::json& manifest)
 #endif
     namespace fs = std::filesystem;
 
-    // GameDirectory() is <install>/game/csgo; the manifest spells paths from <install>.
-    auto game = fs::path(utils::GameDirectory()).lexically_normal();
-    if (!game.has_filename()) game = game.parent_path();
-    const auto install = game.parent_path().parent_path();
+    const auto install = InstallRoot();
 
     const auto cachePath = utils::GamedataDirectory() + "/binaries.cache";
     auto cache = nlohmann::json::parse(ReadWholeFile(cachePath), nullptr, false);
@@ -874,12 +910,13 @@ gamedata_binaries::Result ServerBinaries(const nlohmann::json& manifest)
     bool cacheChanged = false;
 
     auto sha256Of = [&](const std::string& relative) -> std::string {
-        std::error_code ec;
         const auto path = install / relative;
-        const auto size = static_cast<std::uint64_t>(fs::file_size(path, ec));
-        if (ec) return {};
-        const auto modified = static_cast<std::int64_t>(fs::last_write_time(path, ec).time_since_epoch().count());
-        if (ec) return {};
+        std::uint64_t size = 0;
+        std::int64_t modified = 0;
+        if (!StatBinary(relative, size, modified)) return {};
+        auto note = [&] {
+            if (compared) (*compared)[relative] = { { "size", size }, { "modified", modified } };
+        };
 
         if (cache.contains(relative) && cache[relative].is_object())
         {
@@ -888,6 +925,7 @@ gamedata_binaries::Result ServerBinaries(const nlohmann::json& manifest)
                 entry.contains("modified") && entry["modified"].is_number_integer() && entry["modified"].get<std::int64_t>() == modified &&
                 entry.contains("sha256") && entry["sha256"].is_string())
             {
+                note();
                 return entry["sha256"].get<std::string>();
             }
         }
@@ -906,6 +944,7 @@ gamedata_binaries::Result ServerBinaries(const nlohmann::json& manifest)
         auto hex = sha.Hex();
         cache[relative] = { { "size", size }, { "modified", modified }, { "sha256", hex } };
         cacheChanged = true;
+        note();
         return hex;
     };
 
@@ -1198,7 +1237,9 @@ bool TryUpdateGameConfig()
 
     // Right game version. Valve ships binaries again under one version, so: are the files for
     // these binaries too? What a "no" changes is in core/gamedata_binaries.h.
-    const auto binaries = ServerBinaries(manifest);
+    nlohmann::json comparedBinaries;
+    const auto binaries = ServerBinaries(manifest, &comparedBinaries);
+    if (binaries.verdict != gamedata_binaries::Verdict::Match) comparedBinaries = nlohmann::json();
     const bool binariesVouched = binaries.verdict != gamedata_binaries::Verdict::Differ;
     if (binaries.verdict != gamedata_binaries::Verdict::Unknown)
     {
@@ -1239,7 +1280,7 @@ bool TryUpdateGameConfig()
     if (res.status == 304)
     {
         CSSHARP_CORE_INFO("Gamedata is up to date, ETag: {}", localETag);
-        RecordGamedataBuild(matchedTag, gamedataPath, binariesVouched);
+        RecordGamedataBuild(matchedTag, gamedataPath, binariesVouched, comparedBinaries);
         outcome("up-to-date", "ETag " + localETag);
         return true;
     }
@@ -1254,7 +1295,7 @@ bool TryUpdateGameConfig()
     if (!res.etag.empty() && res.etag == localETag)
     {
         CSSHARP_CORE_INFO("Gamedata is up to date, ETag: {}", localETag);
-        RecordGamedataBuild(matchedTag, gamedataPath, binariesVouched);
+        RecordGamedataBuild(matchedTag, gamedataPath, binariesVouched, comparedBinaries);
         outcome("up-to-date", "ETag " + localETag);
         return true;
     }
@@ -1402,7 +1443,7 @@ bool TryUpdateGameConfig()
         CSSHARP_CORE_WARN("Gamedata updated, but the ETag could not be stored ({}); the next start re-downloads it", error);
     }
 
-    RecordGamedataBuild(matchedTag, gamedataPath, binariesVouched);
+    RecordGamedataBuild(matchedTag, gamedataPath, binariesVouched, comparedBinaries);
     RecordWrittenHash(gamedataPath);
 
     CSSHARP_CORE_INFO("Gamedata file written to: {} with ETag {}", gamedataPath, res.etag);
@@ -2587,7 +2628,17 @@ bool GamedataMatchesServerBuild()
     std::string error;
     const auto serverTag = ServerGameVersionTag(error);
     const auto gamedataPath = utils::GamedataDirectory() + "/gamedata.json";
-    return gamedata::GameverMarkerMatches(ReadFirstLine(GameverPath()), serverTag, ReadWholeFile(gamedataPath));
+    if (!gamedata::GameverMarkerMatches(ReadFirstLine(GameverPath()), serverTag, ReadWholeFile(gamedataPath))) return false;
+
+    // Same game version, but are these still the binaries the vouch was given on? The updater
+    // does not reach its comparison on every start (feed unreachable, updates off).
+    std::error_code ec;
+    if (!std::filesystem::exists(GameverBinariesPath(), ec)) return true;
+    const auto recorded = nlohmann::json::parse(ReadWholeFile(GameverBinariesPath()), nullptr, false);
+    if (recorded.is_object() && gamedata_binaries::Unchanged(recorded, StatBinary)) return true;
+    CSSHARP_CORE_WARN("The game binaries changed since gamedata.json was checked against them (a game update under the same "
+                      "version) and the updater has not compared them again; vtable fallbacks stay off until it does");
+    return false;
 }
 void WriteGamedataStatus()
 {

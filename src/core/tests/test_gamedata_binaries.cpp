@@ -11,6 +11,7 @@ using counterstrikesharp::gamedata_binaries::ChangedOffsets;
 using counterstrikesharp::gamedata_binaries::Compare;
 using counterstrikesharp::gamedata_binaries::HoldBack;
 using counterstrikesharp::gamedata_binaries::SafePath;
+using counterstrikesharp::gamedata_binaries::Unchanged;
 using counterstrikesharp::gamedata_binaries::Verdict;
 using nlohmann::json;
 
@@ -170,4 +171,32 @@ TEST_CASE("an update is held back only for other binaries of the same game versi
     // Vouched for, or nothing to go by: as before.
     CHECK(HoldBack(Verdict::Match, true, current, otherOffsets, "linux").empty());
     CHECK(HoldBack(Verdict::Unknown, true, current, otherOffsets, "linux").empty());
+}
+
+TEST_CASE("a vouch stands only while the compared binaries are still those files", "[gamedata_binaries]")
+{
+    const json recorded = { { kServer, { { "size", 100 }, { "modified", -5 } } }, { kEngine, { { "size", 200 }, { "modified", 7 } } } };
+    auto disk = [](std::uint64_t serverSize, std::int64_t serverModified, bool engine = true) {
+        return [=](const std::string& path, std::uint64_t& size, std::int64_t& modified) {
+            if (path == kServer) size = serverSize, modified = serverModified;
+            else if (path == kEngine && engine)
+                size = 200, modified = 7;
+            else
+                return false;
+            return true;
+        };
+    };
+
+    CHECK(Unchanged(recorded, disk(100, -5)));
+    // A game update under the same version rewrote libserver.so.
+    CHECK_FALSE(Unchanged(recorded, disk(100, -4)));
+    CHECK_FALSE(Unchanged(recorded, disk(101, -5)));
+    CHECK_FALSE(Unchanged(recorded, disk(100, -5, false)));
+
+    // Nothing recorded: as before this existed.
+    CHECK(Unchanged(json(), disk(1, 1)));
+    CHECK(Unchanged(json::object(), disk(1, 1)));
+    // A record that cannot be read is not a vouch.
+    CHECK_FALSE(Unchanged(json{ { kServer, "text" } }, disk(100, -5)));
+    CHECK_FALSE(Unchanged(json{ { "/etc/passwd", { { "size", 1 }, { "modified", 1 } } } }, disk(100, -5)));
 }
