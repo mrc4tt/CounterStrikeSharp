@@ -7,7 +7,9 @@
 
 using counterstrikesharp::gamedata::GameverMarker;
 using counterstrikesharp::gamedata::GameverMarkerMatches;
+using counterstrikesharp::gamedata::GameverMarkerNamesBuild;
 using counterstrikesharp::gamedata::ParseVtableSlot;
+using counterstrikesharp::gamedata::UnverifiedGameverMarker;
 using counterstrikesharp::gamedata::VtableFallbacks;
 using nlohmann::json;
 
@@ -134,4 +136,23 @@ TEST_CASE("the gamever marker vouches for one build and one file content", "[gam
     CHECK_FALSE(GameverMarkerMatches(marker, "14190", contents + " "));
     CHECK_FALSE(GameverMarkerMatches(marker, "", contents));
     CHECK_FALSE(GameverMarkerMatches("", "14190", contents));
+}
+
+TEST_CASE("an unverified marker names the build but never grants trust", "[gamedata_vtable]")
+{
+    const std::string contents = R"({"Key": {}})";
+    const auto vouched = GameverMarker("14201", contents);
+    const auto unverified = UnverifiedGameverMarker("14201", contents);
+
+    CHECK(unverified != vouched);
+    // Right game version, binaries the feed does not list: no vtable fallback.
+    CHECK_FALSE(GameverMarkerMatches(unverified, "14201", contents));
+    CHECK(GameverMarkerNamesBuild(unverified, "14201", contents));
+    CHECK(GameverMarkerNamesBuild(vouched, "14201", contents));
+
+    // Another game version, an edited file, no marker.
+    CHECK_FALSE(GameverMarkerNamesBuild(unverified, "14202", contents));
+    CHECK_FALSE(GameverMarkerNamesBuild(unverified, "14201", contents + " "));
+    CHECK_FALSE(GameverMarkerNamesBuild("", "14201", contents));
+    CHECK_FALSE(GameverMarkerNamesBuild(unverified, "", contents));
 }

@@ -25,6 +25,10 @@ struct CoreUpdate
     std::string build; // the manifest gameVersion it was checked against
     std::string sha256; // of the file written, when result == "updated"
     std::string backup;
+    // "match" / "differ": this server's binaries against the ones the manifest lists
+    // (core/gamedata_binaries.h). Empty when the manifest lists none that could be compared.
+    std::string binaries;
+    std::string binariesDetail; // match: the set's source; differ: the first file that differs
 };
 
 // One plugin gamedata file the plugin updater wrote (TryUpdatePluginGamedata).
@@ -63,6 +67,8 @@ inline nlohmann::json ToJson(const CoreUpdate& core)
     if (!core.build.empty()) out["build"] = core.build;
     if (!core.sha256.empty()) out["sha256"] = core.sha256;
     if (!core.backup.empty()) out["backup"] = core.backup;
+    if (!core.binaries.empty()) out["binaries"] = core.binaries;
+    if (!core.binariesDetail.empty()) out["binariesDetail"] = core.binariesDetail;
     return out;
 }
 

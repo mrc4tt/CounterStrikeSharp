@@ -31,6 +31,32 @@ std::vector<FeedFile> Feed()
 
 } // namespace
 
+TEST_CASE("Sha256 fed in pieces gives the hash of the whole", "[plugin-gamedata]")
+{
+    // Every split point around the 64-byte block and the 56-byte padding boundary.
+    std::string data;
+    for (int i = 0; i < 300; ++i)
+        data.push_back(static_cast<char>('a' + i % 26));
+    for (size_t size : { size_t(0), size_t(1), size_t(55), size_t(56), size_t(63), size_t(64), size_t(65), size_t(119), size_t(120),
+                         size_t(128), size_t(300) })
+    {
+        const auto whole = Sha256Hex(data.substr(0, size));
+        for (size_t step : { size_t(1), size_t(7), size_t(64), size_t(100) })
+        {
+            counterstrikesharp::update::plugin_gamedata::Sha256 sha;
+            for (size_t at = 0; at < size; at += step)
+                sha.Update(data.data() + at, std::min(step, size - at));
+            CHECK(sha.Hex() == whole);
+        }
+    }
+    // One million 'a' (FIPS 180-4 long message).
+    counterstrikesharp::update::plugin_gamedata::Sha256 sha;
+    const std::string chunk(1000, 'a');
+    for (int i = 0; i < 1000; ++i)
+        sha.Update(chunk.data(), chunk.size());
+    CHECK(sha.Hex() == "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0");
+}
+
 TEST_CASE("Sha256Hex matches the FIPS 180-4 test vectors", "[plugin-gamedata]")
 {
     CHECK(Sha256Hex("") == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
