@@ -2636,6 +2636,10 @@ bool GamedataMatchesServerBuild()
     if (!std::filesystem::exists(GameverBinariesPath(), ec)) return true;
     const auto recorded = nlohmann::json::parse(ReadWholeFile(GameverBinariesPath()), nullptr, false);
     if (recorded.is_object() && gamedata_binaries::Unchanged(recorded, StatBinary)) return true;
+    // Asked more than once per start (vtable fallbacks, the status file): say it once.
+    static bool warned = false;
+    if (warned) return false;
+    warned = true;
     CSSHARP_CORE_WARN("The game binaries changed since gamedata.json was checked against them (a game update under the same "
                       "version) and the updater has not compared them again; vtable fallbacks stay off until it does");
     return false;

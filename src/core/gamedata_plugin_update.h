@@ -52,7 +52,8 @@ class Sha256
         m_length += size;
         if (m_buffered > 0)
         {
-            const size_t take = std::min(size, sizeof(m_buffer) - m_buffered);
+            // Parenthesised: <windows.h> defines min as a macro.
+            const size_t take = (std::min)(size, sizeof(m_buffer) - m_buffered);
             std::memcpy(m_buffer + m_buffered, data, take);
             m_buffered += take;
             data += take;
