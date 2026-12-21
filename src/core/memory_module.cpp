@@ -111,11 +111,6 @@ CModule* GetModuleByName(std::string name)
     return it->get();
 }
 
-constexpr std::array modules_to_read_from_disk = {
-    MODULE_PREFIX "engine2" MODULE_EXT,
-    MODULE_PREFIX "server" MODULE_EXT,
-};
-
 #ifdef _WIN32
 CModule::CModule(std::string_view path, std::uint64_t base)
 {
@@ -137,23 +132,6 @@ CModule::CModule(std::string_view path, std::uint64_t base)
     m_baseAddress = base;
     m_size = nt_header->OptionalHeader.SizeOfImage;
 
-    const bool should_read_from_disk = std::any_of(modules_to_read_from_disk.begin(), modules_to_read_from_disk.end(), [&](const auto& i) {
-        return m_pszModule == i;
-    });
-
-    std::vector<std::uint8_t> disk_data{};
-    if (should_read_from_disk)
-    {
-        std::ifstream stream(m_pszPath, std::ios::in | std::ios::binary);
-        if (!stream.good())
-        {
-            CSSHARP_CORE_ERROR("Cannot open file {}", m_pszPath);
-            return;
-        }
-        disk_data.reserve(std::filesystem::file_size(m_pszPath));
-        disk_data.assign((std::istreambuf_iterator(stream)), std::istreambuf_iterator<char>());
-    }
-
     auto section = IMAGE_FIRST_SECTION(nt_header);
 
     for (auto i = 0; i < nt_header->FileHeader.NumberOfSections; i++, section++)
@@ -165,26 +143,12 @@ CModule::CModule(std::string_view path, std::uint64_t base)
         {
             const auto start = this->m_baseAddress + section->VirtualAddress;
             const auto size = (std::min)(section->SizeOfRawData, section->Misc.VirtualSize);
-            const auto data = reinterpret_cast<std::uint8_t*>(start);
 
+            // Address and length only; the bytes are read on demand (LoadSegmentBytes).
             auto& segment = m_vecSegments.emplace_back();
 
             segment.address = start;
-            segment.bytes.reserve(size);
-
-            if (should_read_from_disk)
-            {
-                if (auto bytes = GetOriginalBytes(disk_data, start - m_baseAddress, size))
-                {
-                    CSSHARP_CORE_DEBUG("Copying bytes from disk for {}", m_pszPath);
-                    segment.bytes = bytes.value();
-                    continue;
-                }
-                CSSHARP_CORE_ERROR("Cannot get original bytes for {}", m_pszPath);
-                return;
-            }
-
-            segment.bytes.assign(&data[0], &data[size]);
+            segment.size = size;
         }
     }
 
@@ -327,23 +291,6 @@ CModule::CModule(std::string_view path, dl_phdr_info* info)
         dlclose(module);
     }
 
-    const bool should_read_from_disk = std::any_of(modules_to_read_from_disk.begin(), modules_to_read_from_disk.end(), [&](const auto& i) {
-        return m_pszModule == i;
-    });
-
-    std::vector<std::uint8_t> disk_data{};
-    if (should_read_from_disk)
-    {
-        std::ifstream stream(m_pszPath, std::ios::in | std::ios::binary);
-        if (!stream.good())
-        {
-            CSSHARP_CORE_ERROR("Cannot open file {}", m_pszPath);
-            return;
-        }
-        disk_data.reserve(std::filesystem::file_size(m_pszPath));
-        disk_data.assign((std::istreambuf_iterator(stream)), std::istreambuf_iterator<char>());
-    }
-
     for (auto i = 0; i < info->dlpi_phnum; i++)
     {
         // p_vaddr, not p_paddr: p_paddr is meaningless for a shared object and only
@@ -367,26 +314,12 @@ CModule::CModule(std::string_view path, dl_phdr_info* info)
         if (!is_executable || !is_readable) continue;
 
         auto size = info->dlpi_phdr[i].p_filesz;
-        auto* data = reinterpret_cast<std::uint8_t*>(address);
 
+        // Address and length only; the bytes are read on demand (LoadSegmentBytes).
         auto& segment = m_vecSegments.emplace_back();
 
         segment.address = address;
-        segment.bytes.reserve(size);
-
-        if (should_read_from_disk)
-        {
-            if (auto bytes = GetOriginalBytes(disk_data, address - m_baseAddress, size))
-            {
-                CSSHARP_CORE_DEBUG("Copying bytes from disk for {}", m_pszPath);
-                segment.bytes = bytes.value();
-                continue;
-            }
-            CSSHARP_CORE_ERROR("Cannot get original bytes for {}", m_pszPath);
-            return;
-        }
-
-        segment.bytes.assign(&data[0], &data[size]);
+        segment.size = size;
     }
 
     if (m_fnCreateInterface == nullptr) return;
@@ -619,6 +552,44 @@ CModule::GetOriginalBytes(const std::vector<std::uint8_t>& disk_data, std::uintp
     return result;
 }
 
+void CModule::LoadSegmentBytes()
+{
+    std::lock_guard lock(m_segmentBytesMutex);
+    if (m_segmentBytesLoaded) return;
+    // One attempt. A file that cannot be read now will not be readable on the next miss either.
+    m_segmentBytesLoaded = true;
+
+    if (m_vecSegments.empty()) return;
+
+    std::vector<std::uint8_t> disk_data{};
+    {
+        std::ifstream stream(m_pszPath, std::ios::in | std::ios::binary);
+        if (!stream.good())
+        {
+            CSSHARP_CORE_ERROR("Cannot open file {}; signatures in it are scanned in the live mapping only.", m_pszPath);
+            return;
+        }
+
+        std::error_code ec;
+        const auto file_size = std::filesystem::file_size(m_pszPath, ec);
+        if (!ec) disk_data.reserve(file_size);
+        disk_data.assign((std::istreambuf_iterator(stream)), std::istreambuf_iterator<char>());
+    }
+
+    for (auto& segment : m_vecSegments)
+    {
+        if (auto bytes = GetOriginalBytes(disk_data, segment.address - m_baseAddress, segment.size))
+        {
+            segment.bytes = std::move(*bytes);
+            continue;
+        }
+
+        CSSHARP_CORE_ERROR("Cannot get original bytes for {}; that segment is scanned in the live mapping only.", m_pszPath);
+    }
+
+    CSSHARP_CORE_DEBUG("Read the executable segments of {} from disk for the fallback scan", m_pszPath);
+}
+
 bool CModule::IsStubAddress(const void* address, const char* signature) const
 {
     static constexpr std::array stub_sections = { ".init", ".plt", ".plt.got", ".plt.sec", ".fini", ".got", ".got.plt" };
@@ -772,10 +743,10 @@ void* CModule::ScanSignatureUncached(const char* signature)
     // linker stub is skipped and the scan resumes past it, instead of ending the search.
     for (const auto& segment : m_vecSegments)
     {
-        if (segment.bytes.size() < pData.size()) continue;
+        if (segment.size < pData.size()) continue;
 
         auto start = segment.address;
-        const auto last = segment.address + segment.bytes.size() - pData.size();
+        const auto last = segment.address + segment.size - pData.size();
 
         while (address == nullptr && start <= last)
         {
@@ -793,6 +764,9 @@ void* CModule::ScanSignatureUncached(const char* signature)
 
     if (address == nullptr)
     {
+        // The only reader of the on-disk bytes; see LoadSegmentBytes.
+        LoadSegmentBytes();
+
         auto pOld = this->FindSignature(pData, signature);
         auto pNew = this->FindSignatureAlternative(pData, signature);
 

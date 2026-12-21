@@ -104,6 +104,10 @@ struct Segments
     Segments& operator=(Segments&&) = default;
 
     std::uintptr_t address{};
+    // Length of the segment in the live mapping. Always set; `bytes` is not (see below).
+    std::size_t size{};
+    // The segment as it is in the file on disk, i.e. without anybody's detours. Empty until
+    // CModule::LoadSegmentBytes ran: only the fallback scan reads it.
     std::vector<std::uint8_t> bytes{};
 };
 
@@ -175,6 +179,18 @@ class CModule
     std::mutex m_scanCacheMutex{};
 
     void* ScanSignatureUncached(const char* signature);
+
+    // Fills Segments::bytes from the file on disk, once, the first time a pattern is not found by
+    // the host scanner. This used to happen in the constructor, for every engine module: 47
+    // executable segments, 127 MB of heap held for the life of the server (libv8.so alone 22 MB),
+    // although the copies are read only on that fallback path and most modules are never scanned
+    // at all. Measured on 14202: 221 MB of RSS in the engine's allocator, two thirds of what
+    // loading CounterStrikeSharp cost. Always from disk, never from the live mapping: by the time
+    // this runs our own hooks are in, and a copy of patched code is what the fallback is there to
+    // avoid. A module whose file cannot be read keeps empty bytes and is scanned live only.
+    void LoadSegmentBytes();
+    std::mutex m_segmentBytesMutex{};
+    bool m_segmentBytesLoaded{};
     using fnCreateInterface = void* (*)(const char*);
     fnCreateInterface m_fnCreateInterface{};
 
