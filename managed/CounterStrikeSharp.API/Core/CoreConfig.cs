@@ -85,6 +85,10 @@ namespace CounterStrikeSharp.API.Core
         [JsonPropertyName("GamedataCrashGuard")]
         public bool GamedataCrashGuard { get; set; } = true;
 
+        // Read by native only (core/cstv_stoprecord_fix.h).
+        [JsonPropertyName("CstvStopRecordMemoryFix")]
+        public bool CstvStopRecordMemoryFix { get; set; } = false;
+
         [JsonPropertyName("PluginGamedataFeeds")]
         public System.Collections.Generic.Dictionary<string, string?>? PluginGamedataFeeds { get; set; }
 

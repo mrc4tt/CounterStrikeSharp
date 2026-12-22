@@ -44,6 +44,7 @@
 #include <algorithm>
 
 #include "core/coreconfig.h"
+#include "core/cstv_stoprecord_fix.h"
 #include "core/log.h"
 #include "core/memory.h"
 #include "core/utils.h"
@@ -220,6 +221,7 @@ void ConCommandManager::OnAllInitialized()
     m_dumpLeaksCommand = new ConCommand("css_dump_leaks", DumpLeaksCommand, "dump css leaks");
 
     m_DispatchConCommand.Add(globals::cvars, "ICvar::DispatchConCommand");
+    cstv_stoprecord_fix::Install();
 
     m_global_cmd.callback_pre = globals::callbackManager.CreateCallback("OnClientCommandGlobalPre");
     m_global_cmd.callback_post = globals::callbackManager.CreateCallback("OnClientCommandGlobalPost");
@@ -275,6 +277,7 @@ void ConCommandManager::OnShutdown()
     m_dumpSchemaCommand = nullptr;
     m_dumpLeaksCommand = nullptr;
 
+    cstv_stoprecord_fix::Remove();
     m_DispatchConCommand.Remove(globals::cvars);
 
     globals::callbackManager.ReleaseCallback(m_global_cmd.callback_pre);
@@ -562,6 +565,9 @@ ConCommandManager::Hook_DispatchConCommand(ICvar* pCvar, ConCommandRef cmd, cons
         return { KHook::Action::Supersede };
     }
 
+    // Cleared again in the post hook, which also runs when another hook superseded the command.
+    if (name != nullptr && V_stricmp(name, "tv_stoprecord") == 0) cstv_stoprecord_fix::SetInStopRecord(true);
+
     return { KHook::Action::Ignore };
 }
 
@@ -569,6 +575,8 @@ KHook::Return<void>
 ConCommandManager::Hook_DispatchConCommand_Post(ICvar* pCvar, ConCommandRef cmd, const CCommandContext& ctx, const CCommand& args)
 {
     const char* name = args.Arg(0);
+
+    if (name != nullptr && V_stricmp(name, "tv_stoprecord") == 0) cstv_stoprecord_fix::SetInStopRecord(false);
 
     auto result = ExecuteCommandCallbacks(name, ctx, args, HookMode::Post, CommandCallingContext::Console);
     if (result >= HookResult::Handled)

@@ -119,6 +119,8 @@ set(SOURCE_FILES
     src/scripting/natives/natives_cutil.cpp
     src/core/managers/entity_manager.cpp
     src/core/managers/entity_manager.h
+    src/core/cstv_stoprecord_fix.cpp
+    src/core/cstv_stoprecord_fix.h
     src/core/managers/chat_manager.cpp
     src/core/managers/chat_manager.h
     src/core/managers/server_manager.cpp

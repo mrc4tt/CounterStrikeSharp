@@ -13,6 +13,7 @@
     "AutoUpdateURL": "https://sig.miksen.me/latest/CounterStrikeSharp/gamedata.json",
     "PluginGamedataAutoUpdate": true,
     "GamedataCrashGuard": true,
+    "CstvStopRecordMemoryFix": false,
     "PluginGamedataFeeds": {},
     "GamedataReportEnabled": false,
     "GamedataReportURL": "https://sig-api.miksen.me/api/report",
