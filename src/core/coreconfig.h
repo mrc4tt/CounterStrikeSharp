@@ -54,6 +54,11 @@ class CCoreConfig
     // Crash-loop guard for gamedata updates (core/gamedata_update_guard.h): roll back an update
     // the server dies with twice in a row. Off: updates are never rolled back or held back.
     bool GamedataCrashGuard = true;
+    // core/cstv_stoprecord_fix.h: with tv_delay above 0, tv_stoprecord keeps every expanded CSTV delay
+    // frame in memory (about 2 GB at tv_delay 105). On: they are released as they are written. Off by
+    // default; CSTV viewers watching with a delay may lose the picture for up to tv_delay seconds
+    // after a stop.
+    bool CstvStopRecordFixEnabled = false;
     // Local file (path relative to addons/counterstrikesharp, or bare file name) -> feed file
     // ("<plugin>/<fileName>" under <site>/latest/), for files the updater cannot identify by
     // itself. An empty value turns the update off for that file.
