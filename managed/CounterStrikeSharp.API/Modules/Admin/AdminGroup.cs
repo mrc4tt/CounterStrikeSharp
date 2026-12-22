@@ -164,9 +164,17 @@ namespace CounterStrikeSharp.API.Modules.Admin
                 {
                     Identity = steamId.SteamId64.ToString(),
                     Flags = new(),
-                    Groups = new(groups)
+                    Groups = new()
                 };
+
+                // Store it before AddPlayerPermissions runs: that call creates its own AdminData
+                // when none is stored, and storing ours afterwards dropped the group's flags.
+                Admins[steamId] = data;
             }
+
+            // Also for a player who already had admin data, or PlayerInGroup and
+            // RemovePlayerFromGroup never see the group.
+            data.Groups.UnionWith(groups);
 
             foreach (var group in groups)
             {
@@ -176,7 +184,6 @@ namespace CounterStrikeSharp.API.Modules.Admin
                     groupDef.CommandOverrides.ToList().ForEach(x => data.CommandOverrides[x.Key] = x.Value);
                 }
             }
-            Admins[steamId] = data;
         }
 
         /// <summary>
