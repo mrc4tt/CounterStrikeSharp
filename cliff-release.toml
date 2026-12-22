@@ -1,0 +1,75 @@
+# git-cliff configuration for the GitHub release description only.
+# CHANGELOG.md keeps every commit and is generated from cliff.toml; the release page
+# gets the short form: features, fixes and performance work by name, everything
+# else (dependency bumps, generated gamedata, merges, tests, docs) as one count line.
+
+[remote.github]
+owner = "mrc4tt"
+repo = "CounterStrikeSharp"
+
+[changelog]
+body = """
+## What's Changed{% if version %} in {{ version }}{% endif %}
+{% for group, commits in commits | filter(attribute="group", value="Features") | group_by(attribute="group") %}
+### {{ group }}
+{% for commit in commits %}* {{ self::line(commit=commit) }}
+{% endfor %}{% endfor -%}
+{% for group, commits in commits | filter(attribute="group", value="Fixes") | group_by(attribute="group") %}
+### {{ group }}
+{% for commit in commits %}* {{ self::line(commit=commit) }}
+{% endfor %}{% endfor -%}
+{% for group, commits in commits | filter(attribute="group", value="Performance") | group_by(attribute="group") %}
+### {{ group }}
+{% for commit in commits %}* {{ self::line(commit=commit) }}
+{% endfor %}{% endfor -%}
+{% for group, commits in commits | filter(attribute="group", value="Other") | group_by(attribute="group") %}
+### {{ group }}
+{% for commit in commits %}* {{ self::line(commit=commit) }}
+{% endfor %}{% endfor -%}
+{%- set deps = commits | filter(attribute="group", value="deps") | length -%}
+{%- set gamedata = commits | filter(attribute="group", value="gamedata") | length -%}
+{%- set upkeep = commits | filter(attribute="group", value="upkeep") | length -%}
+{% if deps + gamedata + upkeep > 0 %}
+Also in this release:\
+{% if deps > 0 %} {{ deps }} dependency update{{ deps | pluralize }}{% endif %}\
+{% if deps > 0 and gamedata + upkeep > 0 %},{% endif %}\
+{% if gamedata > 0 %} {{ gamedata }} gamedata update{{ gamedata | pluralize }}{% endif %}\
+{% if gamedata > 0 and upkeep > 0 %},{% endif %}\
+{% if upkeep > 0 %} {{ upkeep }} test, docs and maintenance commit{{ upkeep | pluralize }}{% endif %}.
+{% endif %}
+
+{%- macro line(commit) -%}
+  {% if commit.scope %}**{{ commit.scope }}:** {% endif %}{{ commit.message | split(pat="\n") | first | trim }}\
+  {% if commit.remote.username and commit.remote.username != remote.github.owner %} by [@{{ commit.remote.username }}](https://github.com/{{ commit.remote.username }}){% endif %}\
+  {% if commit.id %} ([{{ commit.id | truncate(length=7, end="") }}](https://github.com/{{ remote.github.owner }}/{{ remote.github.repo }}/commit/{{ commit.id }})){% endif %}
+{%- endmacro -%}
+"""
+trim = true
+footer = ""
+postprocessors = []
+
+[git]
+conventional_commits = true
+filter_unconventional = false
+split_commits = false
+commit_preprocessors = [
+    { pattern = '\((\w+\s)?#([0-9]+)\)', replace = "" },
+    { pattern = '\[no ci\]', replace = "" }
+  ]
+# First match wins. skip = true drops the commit entirely; the three lower-case
+# groups are only counted.
+commit_parsers = [
+    { message = "^release:", skip = true },
+    { message = "^Merge (pull request|branch|remote-tracking branch)", skip = true },
+    { message = "^chore\\(deps\\)", group = "deps" },
+    { message = "^gamedata:", group = "gamedata" },
+    { message = "^feat", group = "Features" },
+    { message = "^fix", group = "Fixes" },
+    { message = "^perf", group = "Performance" },
+    { message = "^(test|docs|chore|ci|style|refactor|build)", group = "upkeep" },
+    { message = ".*", group = "Other" }
+]
+filter_commits = false
+topo_order = false
+sort_commits = "newest"
+tag_pattern = "v[0-9]+\\.[0-9]+\\.[0-9]+(-beta)?"
