@@ -24,7 +24,7 @@ namespace counterstrikesharp::cstv_stoprecord_fix {
 // that are only partly returned. The engine's flush routine has a "final" mode, used at CSTV shutdown,
 // that releases each frame once it is written; this makes tv_stoprecord use it.
 //
-// Install() hooks the flush routine (gamedata key CHLTVServer_FlushPendingFrames, library engine).
+// Install() hooks the flush routine (gamedata key CHLTVServerAsync_FlushPendingFrames, library engine).
 // Without the key, or when it does not resolve, the fix stays off and one line is logged.
 void Install();
 void Remove();

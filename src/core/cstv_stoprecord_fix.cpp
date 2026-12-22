@@ -29,7 +29,7 @@
 namespace counterstrikesharp::cstv_stoprecord_fix {
 namespace {
 
-constexpr const char* kGamedataKey = "CHLTVServer_FlushPendingFrames";
+constexpr const char* kGamedataKey = "CHLTVServerAsync_FlushPendingFrames";
 
 // (this, final, unknown). final = 0: frames written by the flush stay in the frame list.
 // final = 1: each frame is released after it is written, as at CSTV shutdown.
