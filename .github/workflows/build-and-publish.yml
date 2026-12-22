@@ -424,7 +424,8 @@ jobs:
         uses: orhun/git-cliff-action@v4
         id: git-cliff
         with:
-            config: cliff.toml
+            # The short form for the release page; CHANGELOG.md (cliff.toml) keeps every commit.
+            config: cliff-release.toml
             args: --current -s footer
 
       - name: Release
