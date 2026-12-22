@@ -54,20 +54,22 @@ KHook::Return<int64_t> DetourFlushPendingFrames(void* pThis, uint8_t final, int6
 
 void Install()
 {
-    if (!globals::coreConfig->CstvStopRecordMemoryFix) return;
+    if (!globals::coreConfig->CstvStopRecordFixEnabled) return;
 
     const char* signature = globals::gameConfig->GetSignature(kGamedataKey);
     if (signature == nullptr || signature[0] == '\0' || modules::engine == nullptr)
     {
-        CSSHARP_CORE_WARN("CstvStopRecordMemoryFix is on, but gamedata has no '{}' for this platform: the fix is not active.",
-                          kGamedataKey);
+        CSSHARP_CORE_WARN(
+            "CstvStopRecordFixEnabled is on, but gamedata has no '{}' for this platform: the CSTV stop-record fix is not active.",
+            kGamedataKey);
         return;
     }
 
     g_flush = reinterpret_cast<FlushPendingFrames>(modules::engine->FindSignature(signature));
     if (g_flush == nullptr)
     {
-        CSSHARP_CORE_WARN("CstvStopRecordMemoryFix is on, but '{}' was not found in the engine: the fix is not active.", kGamedataKey);
+        CSSHARP_CORE_WARN("CstvStopRecordFixEnabled is on, but '{}' was not found in the engine: the CSTV stop-record fix is not active.",
+                          kGamedataKey);
         return;
     }
 
@@ -79,11 +81,13 @@ void Install()
     {
         // Optional fix: a refused hook must not fail the whole plugin load.
         g_flush = nullptr;
-        CSSHARP_CORE_WARN("CstvStopRecordMemoryFix: could not hook '{}' ({}): the fix is not active.", kGamedataKey, e.what());
+        CSSHARP_CORE_WARN("CstvStopRecordFixEnabled is on, but '{}' could not be hooked ({}): the CSTV stop-record fix is not active.",
+                          kGamedataKey, e.what());
         return;
     }
 
-    CSSHARP_CORE_INFO("CstvStopRecordMemoryFix is active: tv_stoprecord releases CSTV delay frames as it writes them.");
+    CSSHARP_CORE_INFO(
+        "CSTV stop-record fix is active (CstvStopRecordFixEnabled): tv_stoprecord releases CSTV delay frames as it writes them.");
 }
 
 void Remove()

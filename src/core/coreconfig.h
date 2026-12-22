@@ -58,7 +58,7 @@ class CCoreConfig
     // frame in memory (about 2 GB at tv_delay 105). On: they are released as they are written. Off by
     // default; CSTV viewers watching with a delay may lose the picture for up to tv_delay seconds
     // after a stop.
-    bool CstvStopRecordMemoryFix = false;
+    bool CstvStopRecordFixEnabled = false;
     // Local file (path relative to addons/counterstrikesharp, or bare file name) -> feed file
     // ("<plugin>/<fileName>" under <site>/latest/), for files the updater cannot identify by
     // itself. An empty value turns the update off for that file.

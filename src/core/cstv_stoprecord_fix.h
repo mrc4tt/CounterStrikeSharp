@@ -18,7 +18,7 @@
 
 namespace counterstrikesharp::cstv_stoprecord_fix {
 
-// CoreConfig "CstvStopRecordMemoryFix". With tv_delay above 0, tv_stoprecord makes the engine expand
+// CoreConfig "CstvStopRecordFixEnabled". With tv_delay above 0, tv_stoprecord makes the engine expand
 // every frame still held in the CSTV delay buffer and keep all of them until they age out of the
 // delay window: about 2 GB in ten seconds at tv_delay 105 with 20 players, in 1 GiB allocator arenas
 // that are only partly returned. The engine's flush routine has a "final" mode, used at CSTV shutdown,
