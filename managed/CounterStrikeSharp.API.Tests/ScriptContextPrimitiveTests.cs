@@ -164,3 +164,90 @@ public class ScriptContextPrimitiveTests
         }
     }
 }
+
+// A callback's arguments are decoded by a reader built once per parameter. It must return what
+// GetArgument(type, index) returns for every type a handler can declare.
+public class ScriptContextArgumentReaderTests
+{
+    private enum IntEnum { A = -3, B = 7 }
+
+    private sealed class Wrapper : NativeObject
+    {
+        public Wrapper(IntPtr pointer) : base(pointer) { }
+    }
+
+    private abstract class AbstractWrapper : NativeObject
+    {
+        protected AbstractWrapper(IntPtr pointer) : base(pointer) { }
+    }
+
+    public static IEnumerable<object[]> Cases()
+    {
+        yield return new object[] { typeof(IntPtr), (IntPtr)0x1234_5678_9ABC };
+        yield return new object[] { typeof(IntPtr?), (IntPtr)0x1234 };
+        yield return new object[] { typeof(int), -42 };
+        yield return new object[] { typeof(int?), 17 };
+        yield return new object[] { typeof(uint), 0xFFFF_FFF0u };
+        yield return new object[] { typeof(float), 3.5f };
+        yield return new object[] { typeof(double), -1.25 };
+        yield return new object[] { typeof(bool), true };
+        yield return new object[] { typeof(bool), false };
+        yield return new object[] { typeof(long), long.MinValue + 5 };
+        yield return new object[] { typeof(ulong), ulong.MaxValue - 9 };
+        yield return new object[] { typeof(IntEnum), IntEnum.B };
+        yield return new object[] { typeof(short), (short)-7 };
+        yield return new object[] { typeof(System.Drawing.Color), System.Drawing.Color.FromArgb(10, 20, 30, 40) };
+    }
+
+    [Theory]
+    [MemberData(nameof(Cases))]
+    public void ReaderMatchesGetArgument(Type type, object value)
+    {
+        var context = new ScriptContext();
+        context.Push(0); // slot 0 is something else: the reader must honour the index
+        context.Push(value);
+
+        var expected = context.GetArgument(type, 1);
+        var actual = context.ReadArgument(ScriptContext.CreateArgumentReader(type), 1);
+
+        Assert.Equal(expected, actual);
+        Assert.Equal(expected.GetType(), actual.GetType());
+    }
+
+    [Fact]
+    public void ReaderBuildsNativeObjectWrappers()
+    {
+        var context = new ScriptContext();
+        context.Push((IntPtr)0x4242);
+
+        var expected = Assert.IsType<Wrapper>(context.GetArgument(typeof(Wrapper), 0));
+        var actual = Assert.IsType<Wrapper>(context.ReadArgument(ScriptContext.CreateArgumentReader(typeof(Wrapper)), 0));
+
+        Assert.Equal((IntPtr)0x4242, actual.Handle);
+        Assert.Equal(expected.Handle, actual.Handle);
+        Assert.NotSame(expected, actual);
+    }
+
+    [Fact]
+    public void ReaderForATypeThatCannotBeBuiltFailsOnTheCallNotOnCreation()
+    {
+        var context = new ScriptContext();
+        context.Push((IntPtr)0x4242);
+
+        var reader = ScriptContext.CreateArgumentReader(typeof(AbstractWrapper)); // must not throw
+        Assert.ThrowsAny<Exception>(() => context.GetArgument(typeof(AbstractWrapper), 0));
+        Assert.ThrowsAny<Exception>(() => context.ReadArgument(reader, 0));
+    }
+
+    [Fact]
+    public void ReaderReadsStrings()
+    {
+        var context = new ScriptContext();
+        context.PushString("héllo");
+        context.PushString(null);
+
+        Assert.Equal("héllo", context.ReadArgument(ScriptContext.CreateArgumentReader(typeof(string)), 0));
+        Assert.Null(context.ReadArgument(ScriptContext.CreateArgumentReader(typeof(string)), 1));
+        context.GlobalCleanUp();
+    }
+}

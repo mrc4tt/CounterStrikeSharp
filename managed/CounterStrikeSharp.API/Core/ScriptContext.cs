@@ -597,6 +597,60 @@ namespace CounterStrikeSharp.API.Core
             return (T)GetArgument(typeof(T), index);
         }
 
+        /// <summary>
+        /// Reads one argument slot as a fixed type. Built once per callback parameter by
+        /// <see cref="CreateArgumentReader"/>, so a dispatch does not walk GetResult's chain of
+        /// type tests (and, for an entity or event argument, IsAssignableFrom plus a weak-table
+        /// lookup for the wrapper factory) for every argument of every event, hook and listener.
+        /// </summary>
+        internal unsafe delegate object ArgumentReader(ScriptContext context, byte* slot);
+
+        /// <summary>A reader that returns exactly what <c>GetArgument(type, index)</c> returns.</summary>
+        internal static unsafe ArgumentReader CreateArgumentReader(Type type)
+        {
+            var declared = type;
+            type = Nullable.GetUnderlyingType(type) ?? type;
+
+            if (type == typeof(IntPtr)) return static (_, slot) => *(IntPtr*)slot;
+            if (type == typeof(int)) return static (_, slot) => *(int*)slot;
+            if (type == typeof(uint)) return static (_, slot) => *(uint*)slot;
+            if (type == typeof(float)) return static (_, slot) => *(float*)slot;
+            if (type == typeof(bool)) return static (_, slot) => *(int*)slot != 0;
+            if (type == typeof(long)) return static (_, slot) => *(long*)slot;
+            if (type == typeof(ulong)) return static (_, slot) => *(ulong*)slot;
+            if (type == typeof(double)) return static (_, slot) => *(double*)slot;
+
+            if (type != typeof(string) && typeof(NativeObject).IsAssignableFrom(type))
+            {
+                // The factory is held by the reader, which lives as long as the callback that owns
+                // it: the plugin's own FunctionReference, dropped when the plugin unloads.
+                // A type the factory cannot be built for (abstract, no IntPtr constructor) keeps
+                // failing where it did before: on the call, not on registration.
+                Func<IntPtr, object>? factory = null;
+                try
+                {
+                    factory = NativeObjectFactory(type);
+                }
+                catch (Exception)
+                {
+                }
+
+                if (factory != null) return (_, slot) => factory(*(IntPtr*)slot);
+            }
+
+            // Strings, Color, CEntityHandle, enums, small structs: the general path, unchanged.
+            return (context, slot) => context.GetResult(declared, slot);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal unsafe object ReadArgument(ArgumentReader reader, int index)
+        {
+            fixed (fxScriptContext* cxt = &m_extContext)
+            {
+                return reader(this, &cxt->functionData[index * 8]);
+            }
+        }
+
         [SecuritySafeCritical]
         public object GetArgument(Type type, int index)
         {
