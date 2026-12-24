@@ -133,6 +133,27 @@ public static unsafe class Trace
         return result;
     }
 
+    /// <summary>
+    /// Performs a trace with a native <c>CTraceFilter</c> and <c>Ray_t</c> the caller built itself,
+    /// for shapes and filters the other overloads cannot express (sphere, capsule, two ignored
+    /// entities, a custom <c>ShouldHitEntity</c>).
+    /// </summary>
+    /// <remarks>
+    /// Both pointers are handed to the engine as they are. The memory must match the game's
+    /// layout of those types, vtable pointer of the filter included, and stay valid for the call:
+    /// a wrong one crashes the server.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="filter"/> or <paramref name="ray"/> is zero.</exception>
+    public static TraceResult TraceShapeEx(Vector startPos, Vector endPos, nint filter, nint ray)
+    {
+        if (filter == nint.Zero) throw new ArgumentNullException(nameof(filter));
+        if (ray == nint.Zero) throw new ArgumentNullException(nameof(ray));
+
+        TraceResult result = default;
+        NativeAPI.TraceShapeEx(startPos.Handle, endPos.Handle, filter, ray, (nint)(&result));
+        return result;
+    }
+
     /// <summary>Returns the contents bitmask at the given world position.</summary>
     public static Contents PointContents(Vector pos, Contents contentsMask = Contents.Empty)
         => (Contents)NativeAPI.PointContents(pos.Handle, (ulong)contentsMask);

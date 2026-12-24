@@ -188,6 +188,28 @@ static void NativeTraceHullShape(ScriptContext& script_context)
     FillResult(out, trace);
 }
 
+// The caller owns the filter and the ray: a CTraceFilter (vtable included, its ShouldHitEntity
+// is called when m_bIterateEntities is set) and a Ray_t laid out as this game build expects.
+// Nothing about them can be checked here beyond null.
+static void NativeTraceShapeEx(ScriptContext& script_context)
+{
+    auto* vecStart = script_context.GetArgument<Vector*>(0);
+    auto* vecEnd = script_context.GetArgument<Vector*>(1);
+    auto* pFilter = script_context.GetArgument<CTraceFilter*>(2);
+    auto* pRay = script_context.GetArgument<Ray_t*>(3);
+    auto* out = script_context.GetArgument<CSSTraceResult*>(4);
+
+    if (!vecStart || !vecEnd || !pFilter || !pRay || !out)
+    {
+        script_context.ThrowNativeError("TraceShapeEx: start, end, filter, ray and result must not be null");
+        return;
+    }
+
+    CGameTrace trace;
+    INavPhysicsInterface::TraceShape(*pRay, *vecStart, *vecEnd, pFilter, &trace);
+    FillResult(out, trace);
+}
+
 static uint64_t NativePointContents(ScriptContext& script_context)
 {
     auto* vPos = script_context.GetArgument<Vector*>(0);
@@ -219,6 +241,7 @@ REGISTER_NATIVES(raytrace, {
     ScriptEngine::RegisterNativeHandler("TRACE_SHAPE", NativeTraceShape);
     ScriptEngine::RegisterNativeHandler("TRACE_END_SHAPE", NativeTraceEndShape);
     ScriptEngine::RegisterNativeHandler("TRACE_HULL_SHAPE", NativeTraceHullShape);
+    ScriptEngine::RegisterNativeHandler("TRACE_SHAPE_EX", NativeTraceShapeEx);
     ScriptEngine::RegisterNativeHandler("POINT_CONTENTS", NativePointContents);
     ScriptEngine::RegisterNativeHandler("CHECK_AREA_OVERLAPPING_ENTITY", NativeCheckAreaOverlappingEntity);
     ScriptEngine::RegisterNativeHandler("GET_ENTITY_WORLD_SPACE_AABB", NativeGetEntityWorldSpaceAABB);
