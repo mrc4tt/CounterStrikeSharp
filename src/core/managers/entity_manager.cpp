@@ -307,7 +307,7 @@ bool EntityManager::Hook_OnTakeDamage_Alive_Pre(CBaseEntity* entity, CTakeDamage
         cb_entity->ScriptContext().Push(entity);
         cb_entity->ScriptContext().Push(info);
 
-        for (auto fnMethodToCall : cb_entity->GetFunctions())
+        for (auto fnMethodToCall : cb_entity->SnapshotFunctions())
         {
             if (!fnMethodToCall) continue;
             fnMethodToCall(&cb_entity->ScriptContextStruct());
@@ -333,7 +333,7 @@ bool EntityManager::Hook_OnTakeDamage_Alive_Pre(CBaseEntity* entity, CTakeDamage
         cb_player->ScriptContext().Push(entity);
         cb_player->ScriptContext().Push(info);
 
-        for (auto fnMethodToCall : cb_player->GetFunctions())
+        for (auto fnMethodToCall : cb_player->SnapshotFunctions())
         {
             if (!fnMethodToCall) continue;
             fnMethodToCall(&cb_player->ScriptContextStruct());
@@ -458,7 +458,7 @@ KHook::Return<void> DetourFireOutputInternal(CEntityIOOutput* const pThis,
             pCallbackPair->pre->ScriptContext().Push(value);
             pCallbackPair->pre->ScriptContext().Push(flDelay);
 
-            for (auto fnMethodToCall : pCallbackPair->pre->GetFunctions())
+            for (auto fnMethodToCall : pCallbackPair->pre->SnapshotFunctions())
             {
                 if (!fnMethodToCall) continue;
                 fnMethodToCall(&pCallbackPair->pre->ScriptContextStruct());

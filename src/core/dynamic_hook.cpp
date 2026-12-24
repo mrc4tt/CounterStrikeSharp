@@ -383,6 +383,10 @@ DynamicHook::DynamicHook(void* address, const std::vector<DataType_t>& types, Da
     State::Live().push_back(m_state);
 }
 
+// Set whenever a hook dies, so CollectRetired (every game frame) only takes the mutex and
+// scans when there is something to collect.
+static std::atomic<bool> g_collectPending{ false };
+
 DynamicHook::~DynamicHook()
 {
     if (m_state && !m_state->removed.load())
@@ -397,10 +401,18 @@ DynamicHook::~DynamicHook()
         }
         KHook::RemoveHook(m_state->id, true);
     }
+    if (m_state)
+    {
+        // Under the mutex CollectRetired clears the flag with, so this cannot be lost.
+        std::lock_guard lock(State::Mutex());
+        g_collectPending.store(true);
+    }
 }
 
 void DynamicHook::CollectRetired()
 {
+    if (!g_collectPending.load(std::memory_order_relaxed)) return;
+
     std::lock_guard lock(State::Mutex());
     auto& retired = State::Retired();
     retired.erase(std::remove_if(retired.begin(), retired.end(),
@@ -414,6 +426,8 @@ void DynamicHook::CollectRetired()
         return state.expired();
     }),
                live.end());
+    // KHook acknowledges a removal asynchronously: keep looking until every retired state is gone.
+    if (retired.empty()) g_collectPending.store(false);
 }
 
 bool DynamicHook::IsEnabled() const { return m_state && m_state->enabled.load(); }

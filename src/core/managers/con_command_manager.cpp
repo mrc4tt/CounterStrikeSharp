@@ -490,7 +490,7 @@ HookResult ConCommandManager::ExecuteCommandCallbacks(
         globalCallback->ScriptContext().Push(ctx.GetPlayerSlot().Get());
         globalCallback->ScriptContext().Push(&args);
 
-        for (auto fnMethodToCall : globalCallback->GetFunctions())
+        for (auto fnMethodToCall : globalCallback->SnapshotFunctions())
         {
             if (!fnMethodToCall) continue;
             fnMethodToCall(&globalCallback->ScriptContextStruct());
@@ -529,7 +529,7 @@ HookResult ConCommandManager::ExecuteCommandCallbacks(
     pCallback->ScriptContext().Push(ctx.GetPlayerSlot().Get());
     pCallback->ScriptContext().Push(&args);
 
-    for (auto fnMethodToCall : pCallback->GetFunctions())
+    for (auto fnMethodToCall : pCallback->SnapshotFunctions())
     {
         if (!fnMethodToCall) continue;
         fnMethodToCall(&pCallback->ScriptContextStruct());

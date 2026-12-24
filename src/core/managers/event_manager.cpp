@@ -252,7 +252,7 @@ KHook::Return<bool> EventManager::OnFireEvent(IGameEventManager2* pGameEventMana
             pCallback->ScriptContext().Push(&override);
 
             // VPROF_BUDGET("CS#::OnFireEvent", "CS# Event Hooks");
-            for (auto fnMethodToCall : pCallback->GetFunctions())
+            for (auto fnMethodToCall : pCallback->SnapshotFunctions())
             {
                 if (!fnMethodToCall) continue;
                 fnMethodToCall(&pCallback->ScriptContextStruct());

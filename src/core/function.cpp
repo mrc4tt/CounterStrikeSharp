@@ -369,17 +369,19 @@ KHook::Action ValveFunction::DispatchHook(bool post, DynamicHookContext& hook)
 
     // Each invocation owns its script context. Nested calls must not reset the
     // outer callback's argument and result buffers.
-    auto functions = callback ? callback->GetFunctions() : std::vector<CallbackT>{};
-    for (auto function : functions)
+    if (callback)
     {
-        if (result >= HookResult::Stop) break;
-        if (!function) continue;
-        fxNativeContext raw{};
-        ScriptContextRaw context(raw);
-        context.Reset();
-        context.Push(&hook);
-        function(&raw);
-        result = (std::max)(result, context.GetResult<HookResult>());
+        for (auto function : callback->SnapshotFunctions())
+        {
+            if (result >= HookResult::Stop) break;
+            if (!function) continue;
+            fxNativeContext raw{};
+            ScriptContextRaw context(raw);
+            context.Reset();
+            context.Push(&hook);
+            function(&raw);
+            result = (std::max)(result, context.GetResult<HookResult>());
+        }
     }
     return result >= HookResult::Handled ? KHook::Action::Supersede : KHook::Action::Ignore;
 }

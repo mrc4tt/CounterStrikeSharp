@@ -28,7 +28,6 @@ ScriptCallback::ScriptCallback(const char* szName) : m_root_context(fxNativeCont
 {
     m_script_context_raw = ScriptContextRaw(m_root_context);
     m_name = std::string(szName);
-    m_profile_name = "ScriptCallback::Execute::" + m_name;
 }
 
 ScriptCallback::~ScriptCallback() { m_functions.clear(); }
@@ -72,8 +71,6 @@ void ScriptCallback::Execute(bool bResetContext)
         Reset();
         return;
     }
-
-    // VPROF_BUDGET(m_profile_name.c_str(), "CS# Script Callbacks");
 
     const size_t nCount = m_functions.size();
 

@@ -284,6 +284,41 @@ public class ScriptContextBenchmarks
         });
     }
 
+    [Fact]
+    public void Benchmark_GameEvent_FireHooked()
+    {
+        // The whole native -> managed callback path, twice per fire: event_manager's listener
+        // loop, FunctionReference.Dispatch (crash recorder entry, argument decode, invoker) and
+        // the HookResult written back. dontBroadcast, so no client work is in the number.
+        var plugin = NativeTestsPlugin.Instance;
+        if (plugin == null)
+        {
+            Skip("no plugin instance");
+            return;
+        }
+
+        long calls = 0;
+        HookResult Handler(EventShowSurvivalRespawnStatus @event, GameEventInfo info)
+        {
+            calls++;
+            return HookResult.Continue;
+        }
+
+        plugin.RegisterEventHandler<EventShowSurvivalRespawnStatus>(Handler, HookMode.Pre);
+        plugin.RegisterEventHandler<EventShowSurvivalRespawnStatus>(Handler, HookMode.Post);
+        try
+        {
+            Run("GameEvent Fire (pre+post handler)", "GameEvent", () => new EventShowSurvivalRespawnStatus(true).FireEvent(true));
+        }
+        finally
+        {
+            plugin.DeregisterEventHandler<EventShowSurvivalRespawnStatus>(Handler, HookMode.Pre);
+            plugin.DeregisterEventHandler<EventShowSurvivalRespawnStatus>(Handler, HookMode.Post);
+        }
+
+        Assert.Equal(2L * (Iterations + WarmupIterations), calls);
+    }
+
     // ── Entity lifecycle ────────────────────────────────────────────────
 
     [Fact]

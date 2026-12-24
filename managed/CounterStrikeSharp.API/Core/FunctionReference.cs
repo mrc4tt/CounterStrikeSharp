@@ -247,6 +247,7 @@ namespace CounterStrikeSharp.API.Core
         private string _crashKind = "callback";
         private string _crashDetail;
         private bool _crashActivity = true;
+        private byte[]? _crashLabel;
         private long _lastActivityTicks = long.MinValue;
 
         // One activity entry per callback per second at most; the rest only update the current callback.
@@ -284,6 +285,7 @@ namespace CounterStrikeSharp.API.Core
             _crashDetail = detail;
             _crashActivity = activity;
             if (!string.IsNullOrEmpty(owner)) _crashOwner = owner;
+            _crashLabel = null;
         }
 
         internal static string OwnerOf(Delegate method)
@@ -385,7 +387,9 @@ namespace CounterStrikeSharp.API.Core
                 }
             }
 
-            var previousCrashOwner = CrashRecorder.Enter(_crashOwner, _crashKind, _crashDetail);
+            // The label is encoded once per reference (and again after SetCrashLabel), not per call.
+            var previousCrashOwner = CrashRecorder.Enter(_crashOwner,
+                _crashLabel ??= CrashRecorder.EncodeLabel(_crashOwner, _crashKind, _crashDetail));
             var scriptContext = _reuseScriptContext
                 ? ScriptContext.RentCallbackContext(context)
                 : new ScriptContext(context) { IsCallbackContext = true };
@@ -400,9 +404,12 @@ namespace CounterStrikeSharp.API.Core
                         // Fast path: every plugin listener wraps to this exact delegate type
                         // (see BasePlugin.RegisterListener), so a direct typed call avoids
                         // both DynamicInvoke and the 1-element object[] the invoker needs.
+                        // Its HookResult goes straight into the result slot: boxing it for
+                        // SetResult cost an allocation per listener call (OnTick included).
                         if (_targetMethod is Func<ScriptContext, HookResult> typedHandler)
                         {
-                            returnValue = typedHandler(scriptContext);
+                            ScriptContext.SetResultRaw(context, (int)typedHandler(scriptContext));
+                            return;
                         }
                         else if (_invoker != null)
                         {

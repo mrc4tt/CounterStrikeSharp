@@ -36,6 +36,45 @@ class ScriptCallback
     unsigned int GetFunctionCount() const { return m_functions.size(); }
     std::vector<CallbackT> GetFunctions() { return m_functions; }
 
+    // The listeners as they are right now, for a dispatch loop that reads each one's result:
+    // a listener may remove itself or others (or unload a plugin) while the loop runs, so the
+    // loop must not walk m_functions itself. Same semantics as GetFunctions(), which copied the
+    // vector on every event, usermessage, command and hooked call; up to kInline listeners this
+    // stays on the stack.
+    class FunctionSnapshot
+    {
+      public:
+        static constexpr size_t kInline = 16;
+
+        explicit FunctionSnapshot(const std::vector<CallbackT>& functions) : m_count(functions.size())
+        {
+            if (m_count <= kInline)
+            {
+                for (size_t i = 0; i < m_count; ++i)
+                    m_inline[i] = functions[i];
+                m_begin = m_inline;
+            }
+            else
+            {
+                m_heap = functions;
+                m_begin = m_heap.data();
+            }
+        }
+        // m_begin points into this object.
+        FunctionSnapshot(const FunctionSnapshot&) = delete;
+        FunctionSnapshot& operator=(const FunctionSnapshot&) = delete;
+
+        const CallbackT* begin() const { return m_begin; }
+        const CallbackT* end() const { return m_begin + m_count; }
+
+      private:
+        CallbackT m_inline[kInline];
+        std::vector<CallbackT> m_heap;
+        const CallbackT* m_begin;
+        size_t m_count;
+    };
+    FunctionSnapshot SnapshotFunctions() const { return FunctionSnapshot(m_functions); }
+
     void Execute(bool bResetContext = true);
     void Reset();
     ScriptContextRaw& ScriptContext() { return m_script_context_raw; }
@@ -44,7 +83,6 @@ class ScriptCallback
   private:
     std::vector<CallbackT> m_functions;
     std::string m_name;
-    std::string m_profile_name;
     ScriptContextRaw m_script_context_raw;
     fxNativeContext m_root_context;
 };
