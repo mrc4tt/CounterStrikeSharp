@@ -1738,6 +1738,19 @@ namespace CounterStrikeSharp.API.Core
 			_ctx.CheckErrors();
 		}
 
+        public static void TraceShapeEx(IntPtr startpos, IntPtr endpos, IntPtr filter, IntPtr ray, IntPtr outresult){
+			var _ctx = ScriptContext.GlobalScriptContext;
+			_ctx.Reset();
+			_ctx.PushPrimitive(startpos);
+			_ctx.PushPrimitive(endpos);
+			_ctx.PushPrimitive(filter);
+			_ctx.PushPrimitive(ray);
+			_ctx.PushPrimitive(outresult);
+			_ctx.SetIdentifier(0x0FC0A656);
+			_ctx.Invoke();
+			_ctx.CheckErrors();
+		}
+
         public static ulong PointContents(IntPtr pos, ulong contentsmask){
 			var _ctx = ScriptContext.GlobalScriptContext;
 			_ctx.Reset();

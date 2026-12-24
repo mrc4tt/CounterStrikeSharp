@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Linq;
 using System.Numerics;
 using System.Threading.Tasks;
@@ -110,5 +111,74 @@ public class RayTraceTests
         Assert.NotEqual(Vector.Zero, result.HitPoint);
         Assert.Equal(RayType_t.RAY_TYPE_LINE, result.RayType);
         Assert.Equal("worldent", result.HitEntity().DesignerName);
+    }
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate byte ShouldHitEntityDelegate(nint filter, nint entity);
+
+    // Kept alive for the process: the engine may call through the fake vtable.
+    private static readonly ShouldHitEntityDelegate HitEverything = (_, _) => 1;
+
+    // A CTraceFilter and a line Ray_t built by hand, which is what a caller of TraceShapeEx has
+    // to do. The filter is the one the core builds for TraceEndShape with no ignored entity
+    // (natives_raytrace.cpp BuildFilter), so both traces must agree.
+    [Fact]
+    public async Task Trace_ShapeEx_MatchesEndShape()
+    {
+        await InitializeAsync();
+
+        var start = pawn.AbsOrigin! + new Vector(0, 0, 32);
+        var end = start + new Vector(0, 0, -200);
+        var expected = Trace.TraceEndShape(start, end, ignoreEntity: null,
+            options: new TraceOptions { InteractsWith = Masks.SolidBrushOnly });
+        Assert.True(expected.DidHit());
+
+        var hitEverything = Marshal.GetFunctionPointerForDelegate(HitEverything);
+        var vtable = Marshal.AllocHGlobal(4 * nint.Size);
+        var filter = Marshal.AllocHGlobal(80);
+        var ray = Marshal.AllocHGlobal(64);
+        try
+        {
+            for (var slot = 0; slot < 4; slot++) Marshal.WriteIntPtr(vtable, slot * nint.Size, hitEverything);
+
+            for (var offset = 0; offset < 80; offset += 8) Marshal.WriteInt64(filter, offset, 0);
+            Marshal.WriteIntPtr(filter, 0, vtable);
+            Marshal.WriteInt64(filter, 8, (long)(ulong)Masks.SolidBrushOnly); // m_nInteractsWith
+            Marshal.WriteInt32(filter, 32, -1); // m_nEntityIdsToIgnore: none
+            Marshal.WriteInt32(filter, 36, -1);
+            Marshal.WriteInt32(filter, 40, -1); // m_nOwnerIdsToIgnore: none
+            Marshal.WriteInt32(filter, 44, -1);
+            Marshal.WriteInt16(filter, 48, -1); // m_nHierarchyIds[0]
+            Marshal.WriteInt16(filter, 52, -1); // m_nIncludedDetailLayers
+            Marshal.WriteByte(filter, 55, 0x0F); // m_nObjectSetMask = RNQUERY_OBJECTS_ALL
+            Marshal.WriteByte(filter, 56, 4); // m_nCollisionGroup = COLLISION_GROUP_DEFAULT
+            Marshal.WriteByte(filter, 57, 0x49); // hit solid, ignore disabled pairs, m_unk101
+            // m_bIterateEntities (58 on Linux, 64 on Windows) stays false: no ShouldHitEntity calls.
+
+            for (var offset = 0; offset < 64; offset += 8) Marshal.WriteInt64(ray, offset, 0); // RAY_TYPE_LINE, no offset
+
+            var actual = Trace.TraceShapeEx(start, end, filter, ray);
+
+            Assert.True(actual.DidHit());
+            Assert.Equal(expected.Fraction, actual.Fraction, 4);
+            Assert.Equal(expected.EndPos.Z, actual.EndPos.Z, 2);
+            Assert.Equal(RayType_t.RAY_TYPE_LINE, actual.RayType);
+            Assert.Equal(expected.HitEntity().Handle, actual.HitEntity().Handle);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(ray);
+            Marshal.FreeHGlobal(filter);
+            Marshal.FreeHGlobal(vtable);
+        }
+    }
+
+    [Fact]
+    public void Trace_ShapeEx_RefusesNullPointers()
+    {
+        var point = new Vector(0, 0, 0);
+
+        Assert.Throws<ArgumentNullException>(() => Trace.TraceShapeEx(point, point, nint.Zero, 1));
+        Assert.Throws<ArgumentNullException>(() => Trace.TraceShapeEx(point, point, 1, nint.Zero));
     }
 }

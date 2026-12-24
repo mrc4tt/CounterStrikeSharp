@@ -54,8 +54,6 @@ public class RayTraceImpl : BasePlugin
 
 public class CRayTrace : CRayTraceInterface
 {
-    private static bool _warnedTraceShapeEx;
-
     public bool TraceShape(Vector start, QAngle angles, CEntityInstance? ignore, TraceOptions options, out TraceResult result)
     {
         var trace = CoreTrace.TraceShape(start, angles, ToBaseEntity(ignore), ToCoreOptions(options));
@@ -80,19 +78,18 @@ public class CRayTrace : CRayTraceInterface
         return true;
     }
 
-    // The core API builds its own CTraceFilter / Ray_t and has no entry point that accepts raw
-    // native ones, so this overload cannot be forwarded.
+    // The filter and the ray are the caller's own native objects; the core hands them to the
+    // engine unchanged. No beam is drawn: this overload has no TraceOptions to ask for one.
     public bool TraceShapeEx(Vector start, Vector end, nint filter, nint ray, out TraceResult result)
     {
-        result = new TraceResult { Fraction = 1.0f };
-
-        if (!_warnedTraceShapeEx)
+        if (filter == nint.Zero || ray == nint.Zero)
         {
-            _warnedTraceShapeEx = true;
-            Prints.ServerLog("[RayTraceImpl] TraceShapeEx is not supported by the core Trace API; returning false.", ConsoleColor.Yellow);
+            result = new TraceResult { Fraction = 1.0f };
+            return false;
         }
 
-        return false;
+        result = ToApiResult(CoreTrace.TraceShapeEx(start, end, filter, ray));
+        return true;
     }
 
     private static CBaseEntity? ToBaseEntity(CEntityInstance? entity)
