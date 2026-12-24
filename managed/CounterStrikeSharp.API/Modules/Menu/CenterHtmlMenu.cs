@@ -104,6 +104,74 @@ public class CenterHtmlMenuInstance : BaseMenuInstance
             return;
         }
 
+        // The HUD needs the text again every tick, but the text itself only changes when the page
+        // or one of its inputs does: rebuilding it cost a StringBuilder, about ten strings and
+        // three localizer lookups per tick for every player with a menu open.
+        var end = Math.Min(CurrentOffset + MenuItemsPerPage, centerHtmlMenu.MenuOptions.Count);
+        if (_page == null || !PageInputsUnchanged(centerHtmlMenu, end))
+        {
+            _page = BuildPage(centerHtmlMenu);
+        }
+
+        Player.PrintToCenterHtml(_page);
+    }
+
+    // What the cached page was built from. Strings are compared by reference: the same object
+    // has the same text, and a plugin that changes a title, colour or option text assigns a new one.
+    private string? _page;
+    internal string? CurrentPage => _page; // for NativeTestsPlugin
+    private object?[] _pageRefs = new object?[16];
+    private int _pageOffset, _pageEnd, _pageFlags;
+
+    private bool PageInputsUnchanged(CenterHtmlMenu menu, int end)
+    {
+        var count = Math.Max(0, end - CurrentOffset);
+        if (_pageRefs.Length < 8 + count) _pageRefs = new object?[8 + count];
+
+        var same = true;
+        var slot = 0;
+
+        void Ref(object? value)
+        {
+            if (!ReferenceEquals(_pageRefs[slot], value))
+            {
+                _pageRefs[slot] = value;
+                same = false;
+            }
+
+            slot++;
+        }
+
+        Ref(System.Globalization.CultureInfo.CurrentUICulture);
+        Ref(menu.Title);
+        Ref(menu.TitleColor);
+        Ref(menu.EnabledColor);
+        Ref(menu.DisabledColor);
+        Ref(menu.PrevPageColor);
+        Ref(menu.NextPageColor);
+        Ref(menu.CloseColor);
+
+        var flags = (HasPrevButton ? 1 : 0) | (HasNextButton ? 2 : 0) | (menu.ExitButton ? 4 : 0);
+        for (var i = CurrentOffset; i < end; i++)
+        {
+            var option = menu.MenuOptions[i];
+            Ref(option.Text);
+            if (option.Disabled) flags |= 8 << (i - CurrentOffset);
+        }
+
+        if (_pageOffset != CurrentOffset || _pageEnd != end || _pageFlags != flags)
+        {
+            _pageOffset = CurrentOffset;
+            _pageEnd = end;
+            _pageFlags = flags;
+            same = false;
+        }
+
+        return same;
+    }
+
+    private string BuildPage(CenterHtmlMenu centerHtmlMenu)
+    {
         var builder = new StringBuilder();
         builder.Append($"<b><font color='{centerHtmlMenu.TitleColor}'>{centerHtmlMenu.Title}</font></b>");
         builder.AppendLine("<br>");
@@ -136,8 +204,7 @@ public class CenterHtmlMenuInstance : BaseMenuInstance
             builder.AppendLine("<br>");
         }
 
-        var currentPageText = builder.ToString();
-        Player.PrintToCenterHtml(currentPageText);
+        return builder.ToString();
     }
 
     public override void Close()
