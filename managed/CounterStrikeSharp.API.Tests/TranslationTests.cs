@@ -89,4 +89,61 @@ public class TranslationTests
         Assert.Equal(" \x10This\x01 text has \x04green\x01 text", _localizer["test.colors"]);
         Assert.Equal($" {'\x10'}1.25\x01", _localizer["test.colors.withformat", 1.25]);
     }
+
+    // GetString(name, culture) used to look the name up in the merged set of the culture and its
+    // parents, built for every call. It walks the chain now; the answer must not differ.
+    [Theory]
+    [InlineData("en")]
+    [InlineData("en-GB")]
+    [InlineData("en-US")]
+    [InlineData("fr")]
+    [InlineData("fr-CA")]
+    [InlineData("de")]
+    [InlineData("")]
+    public void GetStringMatchesTheMergedResourceSet(string cultureName)
+    {
+        var manager = new JsonResourceManager(TestUtils.GetTestPath("lang"));
+        var culture = CultureInfo.GetCultureInfo(cultureName);
+
+        var names = new HashSet<string> { "does.not.exist" };
+        foreach (var file in new[] { "en", "en-GB", "fr" })
+            names.UnionWith(manager.GetResourceSet(file)!.Keys);
+        Assert.True(names.Count > 1);
+
+        var merged = manager.GetResourceSet(culture, tryParents: true)!;
+        foreach (var name in names)
+        {
+            merged.TryGetValue(name, out var expected);
+            Assert.Equal(expected, manager.GetString(name, culture));
+        }
+    }
+
+    [Theory]
+    [InlineData("plain text", "plain text")]
+    [InlineData("", "")]
+    [InlineData("{0} joined", "{0} joined")]
+    [InlineData("{NotAColor} stays", "{NotAColor} stays")]
+    [InlineData("{green}ok", " \u0004ok")]
+    [InlineData("{GREEN}a{Default}b{lightred}c", " \u0004a\u0001b\u000Fc")]
+    [InlineData("{Gold}{0}{Default}", " \u0010{0}\u0001")]
+    public void ReplaceColorTags(string message, string expected)
+    {
+        Assert.Equal(expected, message.ReplaceColorTags());
+    }
+
+    [Fact]
+    public void ReplaceColorTagsReadsTheCurrentColorValue()
+    {
+        // ChatColors fields are public and mutable: a tag must give the value as it is now.
+        var original = CounterStrikeSharp.API.Modules.Utils.ChatColors.Lime;
+        try
+        {
+            CounterStrikeSharp.API.Modules.Utils.ChatColors.Lime = '\u000D';
+            Assert.Equal(" \u000Dx", "{Lime}x".ReplaceColorTags());
+        }
+        finally
+        {
+            CounterStrikeSharp.API.Modules.Utils.ChatColors.Lime = original;
+        }
+    }
 }

@@ -106,16 +106,23 @@ namespace CounterStrikeSharp.API.Core.Translations
 
         public virtual string? GetString(string name, CultureInfo culture)
         {
-            var values = GetResourceSet(culture, tryParents: true);
-            
-            if (values == null || values.Count == 0)
+            // Walks the culture and its parents, nearest first: the same answer as looking the
+            // name up in GetResourceSet(culture, tryParents: true), which builds a merged copy
+            // of every string of every culture in the chain. That copy was made for each
+            // lookup, so one localized chat line cost as much as the whole language file.
+            do
             {
-                return null;
-            }
+                TryLoadResourceSet(culture);
+                if (_resourcesCache.TryGetValue(culture.Name, out ConcurrentDictionary<string, string>? resources) &&
+                    resources.TryGetValue(name, out string? value))
+                {
+                    return value;
+                }
 
-            return values.TryGetValue(name, out string? value)
-                ? value
-                : null;
+                culture = culture.Parent;
+            } while (culture != CultureInfo.InvariantCulture);
+
+            return null;
         }
         
         private void TryLoadResourceSet(string cultureName)
