@@ -805,6 +805,7 @@ namespace CounterStrikeSharp.API.Core
 			return _ctx.GetResultPrimitive<float>();
 		}
 
+        [Obsolete("This native has no handler and throws when called. Use CounterStrikeSharp.API.Modules.Utils.Trace.")]
         public static IntPtr CreateRay1(int rayType, IntPtr vec1, IntPtr vec2){
 			var _ctx = ScriptContext.GlobalScriptContext;
 			_ctx.Reset();
@@ -817,6 +818,7 @@ namespace CounterStrikeSharp.API.Core
 			return _ctx.GetResultPrimitive<IntPtr>();
 		}
 
+        [Obsolete("This native has no handler and throws when called. Use CounterStrikeSharp.API.Modules.Utils.Trace.")]
         public static IntPtr CreateRay2(IntPtr vec1, IntPtr vec2, IntPtr vec3, IntPtr vec4){
 			var _ctx = ScriptContext.GlobalScriptContext;
 			_ctx.Reset();
@@ -830,6 +832,7 @@ namespace CounterStrikeSharp.API.Core
 			return _ctx.GetResultPrimitive<IntPtr>();
 		}
 
+        [Obsolete("This native has no handler and throws when called. Use CounterStrikeSharp.API.Modules.Utils.Trace.")]
         public static void TraceRay(IntPtr ray, IntPtr ptrace, IntPtr traceFilter, uint flags){
 			var _ctx = ScriptContext.GlobalScriptContext;
 			_ctx.Reset();
@@ -842,6 +845,7 @@ namespace CounterStrikeSharp.API.Core
 			_ctx.CheckErrors();
 		}
 
+        [Obsolete("This native has no handler and throws when called. Use CounterStrikeSharp.API.Modules.Utils.Trace.")]
         public static IntPtr NewSimpleTraceFilter(int indexToIgnore){
 			var _ctx = ScriptContext.GlobalScriptContext;
 			_ctx.Reset();
@@ -852,6 +856,7 @@ namespace CounterStrikeSharp.API.Core
 			return _ctx.GetResultPrimitive<IntPtr>();
 		}
 
+        [Obsolete("This native has no handler and throws when called. Use CounterStrikeSharp.API.Modules.Utils.Trace.")]
         public static IntPtr NewTraceFilterProxy(){
 			var _ctx = ScriptContext.GlobalScriptContext;
 			_ctx.Reset();
@@ -861,6 +866,7 @@ namespace CounterStrikeSharp.API.Core
 			return _ctx.GetResultPrimitive<IntPtr>();
 		}
 
+        [Obsolete("This native has no handler and throws when called. Use CounterStrikeSharp.API.Modules.Utils.Trace.")]
         public static void TraceFilterProxySetTraceTypeCallback(IntPtr traceFilter, IntPtr callback){
 			var _ctx = ScriptContext.GlobalScriptContext;
 			_ctx.Reset();
@@ -871,6 +877,7 @@ namespace CounterStrikeSharp.API.Core
 			_ctx.CheckErrors();
 		}
 
+        [Obsolete("This native has no handler and throws when called. Use CounterStrikeSharp.API.Modules.Utils.Trace.")]
         public static void TraceFilterProxySetShouldHitEntityCallback(IntPtr traceFilter, IntPtr callback){
 			var _ctx = ScriptContext.GlobalScriptContext;
 			_ctx.Reset();
@@ -881,6 +888,7 @@ namespace CounterStrikeSharp.API.Core
 			_ctx.CheckErrors();
 		}
 
+        [Obsolete("This native has no handler and throws when called. Use CounterStrikeSharp.API.Modules.Utils.Trace.")]
         public static IntPtr NewTraceResult(){
 			var _ctx = ScriptContext.GlobalScriptContext;
 			_ctx.Reset();
