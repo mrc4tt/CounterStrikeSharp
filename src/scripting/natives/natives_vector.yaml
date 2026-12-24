@@ -15,5 +15,5 @@ ANGLE_VECTORS: vector:pointer, forwardOut:pointer, rightOut:pointer, upOut:point
 VECTOR_LENGTH: vector:pointer -> float
 VECTOR_LENGTH_2D: vector:pointer -> float
 VECTOR_LENGTH_SQR: vector:pointer -> float
-VECTOR_LENGTH_2d_SQR: vector:pointer -> float
+VECTOR_LENGTH_2D_SQR: vector:pointer -> float
 VECTOR_IS_ZERO: vector:pointer -> bool

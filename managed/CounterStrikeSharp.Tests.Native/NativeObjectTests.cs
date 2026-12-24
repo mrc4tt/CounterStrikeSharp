@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Concurrent;
 using System.Threading.Tasks;
 using CounterStrikeSharp.API;
@@ -47,5 +48,19 @@ public class NativeObjectsTests
         {
             OwnedNativeBlock.Released -= onReleased;
         }
+    }
+
+    // NativeAPI.VectorLength2dSqr carried the hash of a misspelled native name and failed with
+    // "Native Handler was requested but not found" (see NativeIdentifierDriftTests).
+    [Fact]
+    public void VectorLengthNatives_Resolve()
+    {
+        var vector = new Vector(3, 4, 12);
+
+        Assert.Equal(13f, NativeAPI.VectorLength(vector.Handle), 3);
+        Assert.Equal(169f, NativeAPI.VectorLengthSqr(vector.Handle), 3);
+        Assert.Equal(5f, NativeAPI.VectorLength2d(vector.Handle), 3);
+        Assert.Equal(25f, NativeAPI.VectorLength2dSqr(vector.Handle), 3);
+        GC.KeepAlive(vector);
     }
 }
