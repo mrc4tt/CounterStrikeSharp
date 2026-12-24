@@ -631,6 +631,11 @@ std::size_t CModule::CountSignatureMatches(const std::vector<int16_t>& sigBytes,
     return found;
 }
 
+std::size_t CModule::CountSignatureMatches(const char* signature, std::size_t limit) const
+{
+    return CountSignatureMatches(CGameConfig::HexToByte(signature), limit);
+}
+
 void CModule::WarnIfAmbiguous(const char* signature, const std::vector<int16_t>& sigBytes) const
 {
     // Resolution takes the FIRST match. A pattern that matches more than once therefore resolves

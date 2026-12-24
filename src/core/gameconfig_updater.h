@@ -2,6 +2,8 @@
 
 #include <string>
 
+#include "core/gamedata_custom.h"
+
 namespace counterstrikesharp::update {
 bool TryUpdateGameConfig();
 
@@ -38,6 +40,10 @@ std::string ServerGameVersion();
 // Whether `signature` ("55 48 ..", or "@symbol") is found in `library` in this process: the plain
 // scan, without the vtable fallback. modules::Initialize() must have run.
 bool SignatureResolves(const std::string& library, const std::string& signature);
+
+// Where `signature` lands in `library` in this process and whether it is unique there, for
+// gamedata/custom/ overrides (core/gamedata_custom.h). A "@symbol" is unique by definition.
+gamedata::SignatureProbeResult ProbeSignature(const std::string& library, const std::string& signature);
 
 // Checks every signature in gamedata/*.json (plugins/*/gamedata/ copies are not read by anyone,
 // so not checked either: GamedataFiles in gameconfig_updater.cpp) against the loaded

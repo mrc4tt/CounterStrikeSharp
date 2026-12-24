@@ -87,9 +87,7 @@ void CGameConfig::RebuildLookups()
     }
 }
 
-void CGameConfig::ApplyCustomOverrides(const std::string& directory,
-                                       const std::string& serverTag,
-                                       const update::SignatureResolver& resolves)
+void CGameConfig::ApplyCustomOverrides(const std::string& directory, const std::string& serverTag, const gamedata::SignatureProbe& probe)
 {
     namespace fs = std::filesystem;
 
@@ -120,7 +118,7 @@ void CGameConfig::ApplyCustomOverrides(const std::string& directory,
         files.push_back({ name, std::move(parsed) });
     }
 
-    auto result = gamedata::ApplyCustomFiles(m_json, files, serverTag, kPlatform, resolves);
+    auto result = gamedata::ApplyCustomFiles(m_json, files, serverTag, kPlatform, {}, probe);
 
     for (const auto& skipped : result.skippedFiles)
         CSSHARP_CORE_WARN("Gamedata: skipping {}; core gamedata.json applies instead", skipped);

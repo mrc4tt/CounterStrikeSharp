@@ -1178,6 +1178,21 @@ std::string ServerGameVersion()
 
 bool SignatureResolves(const std::string& library, const std::string& signature) { return SignatureResolvesInProcess(library, signature); }
 
+gamedata::SignatureProbeResult ProbeSignature(const std::string& library, const std::string& signature)
+{
+    gamedata::SignatureProbeResult result;
+    result.address = reinterpret_cast<std::uintptr_t>(ScanInProcess(library, signature));
+    if (result.address == 0) return result;
+
+    result.matches = 1;
+    if (signature[0] != '@')
+    {
+        if (auto* module = ModuleForLibrary(library))
+            result.matches = (std::max)(result.matches, module->CountSignatureMatches(signature.c_str(), 2));
+    }
+    return result;
+}
+
 /// Checks that the published gamedata targets this server's game build, then fetches
 /// AutoUpdateURL with a conditional GET (If-None-Match: <stored ETag>) and, when the
 /// server returns a new file, validates it and atomically replaces gamedata/gamedata.json.
