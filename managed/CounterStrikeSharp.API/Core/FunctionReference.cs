@@ -241,6 +241,9 @@ namespace CounterStrikeSharp.API.Core
         // handler could keep the object past the call, so it still gets a fresh one.
         private readonly bool _reuseScriptContext;
 
+        // One reader per parameter, resolved here instead of by type on every dispatch.
+        private readonly ScriptContext.ArgumentReader[] _argumentReaders;
+
         // Crash flight recorder label (see CrashRecorder): which plugin this callback belongs to and what
         // it is, shown by crash handlers as the running callback / recent activity.
         private string _crashOwner;
@@ -265,6 +268,13 @@ namespace CounterStrikeSharp.API.Core
             _parameters = method.Method.GetParameters();
             _isManualScriptContext =
                 _parameters.Length > 0 && _parameters[0].ParameterType == typeof(ScriptContext);
+
+            // A manual handler reads the context itself (every timer is one): no readers needed.
+            _argumentReaders = _isManualScriptContext
+                ? Array.Empty<ScriptContext.ArgumentReader>()
+                : new ScriptContext.ArgumentReader[_parameters.Length];
+            for (var i = 0; i < _argumentReaders.Length; i++)
+                _argumentReaders[i] = ScriptContext.CreateArgumentReader(_parameters[i].ParameterType);
 
             var declaring = method.Method.DeclaringType?.Assembly;
             _reuseScriptContext = !_isManualScriptContext || declaring == typeof(FunctionReference).Assembly;
@@ -444,7 +454,7 @@ namespace CounterStrikeSharp.API.Core
                         {
                             for (int i = 0; i < _parameters.Length; i++)
                             {
-                                parameterList[i] = scriptContext.GetArgument(_parameters[i].ParameterType, i);
+                                parameterList[i] = scriptContext.ReadArgument(_argumentReaders[i], i);
                             }
 
                             // Compiled invoker indexes only [0.._parameters.Length); an

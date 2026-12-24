@@ -467,6 +467,11 @@ namespace CounterStrikeSharp.API.Core
                     castFactories[i] = BuildCastFactory(parameterTypes[i], castFrom);
             }
 
+            // One reader per parameter too: the argument's type is known here, not per call.
+            var argumentReaders = new ScriptContext.ArgumentReader[parameterTypes.Length];
+            for (int i = 0; i < parameterTypes.Length; i++)
+                argumentReaders[i] = ScriptContext.CreateArgumentReader(castedParameterTypes[i] ?? parameterTypes[i]);
+
             var wrappedHandler = new Func<ScriptContext, HookResult>(context =>
             {
                 // Reuse the empty-array singleton for zero-arg listeners (OnTick
@@ -486,7 +491,7 @@ namespace CounterStrikeSharp.API.Core
                 {
                     for (int i = 0; i < parameterTypes.Length; i++)
                     {
-                        var value = context.GetArgument(castedParameterTypes[i] ?? parameterTypes[i], i);
+                        var value = context.ReadArgument(argumentReaders[i], i);
                         args[i] = castFactories[i] is { } factory ? factory(value) : value;
                     }
 
