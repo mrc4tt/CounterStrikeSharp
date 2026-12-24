@@ -244,6 +244,12 @@ public partial class CCSPlayerController
         SetFakeClientConVar(conVar.Name, value);
     }
 
+    // Offsets on the way to the button state, resolved once each.
+    private static readonly SchemaField<byte> ButtonsPawnHandle = new("CBasePlayerController", "m_hPawn");
+    private static readonly SchemaField<byte> ButtonsMovementServices = new("CBasePlayerPawn", "m_pMovementServices");
+    private static readonly SchemaField<byte> ButtonsState = new("CPlayer_MovementServices", "m_nButtons");
+    private static readonly SchemaField<byte> ButtonsStates = new("CInButtonState", "m_pButtonStates");
+
     /// <summary>
     /// Gets the active pawns button state. Will work even if the player is dead or observing.
     /// </summary>
@@ -258,15 +264,15 @@ public partial class CCSPlayerController
             var controller = Handle;
             if (controller == IntPtr.Zero) throw new ArgumentNullException(nameof(Handle), "Schema target points to null.");
 
-            var pawnHandle = *(uint*)(controller + Schema.GetSchemaOffset("CBasePlayerController", "m_hPawn"));
+            var pawnHandle = *(uint*)(controller + ButtonsPawnHandle.Offset);
             var pawn = EntitySystem.GetEntityPointerByRawHandle(pawnHandle);
             if (pawn == IntPtr.Zero) throw new NullReferenceException("The player has no pawn.");
 
-            var movementServices = *(IntPtr*)(pawn + Schema.GetSchemaOffset("CBasePlayerPawn", "m_pMovementServices"));
+            var movementServices = *(IntPtr*)(pawn + ButtonsMovementServices.Offset);
             if (movementServices == IntPtr.Zero) throw new NullReferenceException("The pawn has no movement services.");
 
-            var buttonStates = movementServices + Schema.GetSchemaOffset("CPlayer_MovementServices", "m_nButtons") +
-                               Schema.GetSchemaOffset("CInButtonState", "m_pButtonStates");
+            var buttonStates = movementServices + ButtonsState.Offset +
+                               ButtonsStates.Offset;
             return (PlayerButtons)(*(ulong*)buttonStates);
         }
     }
