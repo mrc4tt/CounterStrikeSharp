@@ -15,6 +15,7 @@
  */
 
 using System.Runtime.InteropServices;
+using CounterStrikeSharp.API.Modules.Utils;
 
 namespace CounterStrikeSharp.API.Core
 {
@@ -42,6 +43,23 @@ namespace CounterStrikeSharp.API.Core
         public bool Contains(CEntityInstance entityInstance) => Contains(entityInstance.Index);
 
         public bool Contains(uint bitNum) => Contains((int)bitNum);
+
+        // A CHandle converts implicitly both to its entity and to its raw uint, so passing one to
+        // the overloads above is ambiguous (CS0121) and Remove(player.Pawn) does not compile.
+        // The raw value is not an entity index either (it carries the serial number). These
+        // overloads are the exact match: they resolve the handle and do nothing when it is stale.
+        public void Add<T>(CHandle<T> handle) where T : NativeEntity
+        {
+            if (handle.Value != null) Write(handle.Index);
+        }
+
+        public void Remove<T>(CHandle<T> handle) where T : NativeEntity
+        {
+            if (handle.Value != null) Clear(handle.Index);
+        }
+
+        public bool Contains<T>(CHandle<T> handle) where T : NativeEntity
+            => handle.Value != null && Contains((int)handle.Index);
 
         private void Clear(uint bitNum) => Clear((int)bitNum);
 
