@@ -255,6 +255,55 @@ public class ScriptContextBenchmarks
         Run("VFunc IsPlayerPawn (high-level API)", "Virtual Function", () => world.IsPlayerPawn());
     }
 
+    // ── Managed DynamicHook dispatch ────────────────────────────────────
+
+    [Fact]
+    public async Task Benchmark_DynamicHook_PrePost()
+    {
+        // A pure lookup, safe to call any number of times (HookReentryTests uses it too).
+        var function = VirtualFunctions.GetCSWeaponDataFromKeyFunc;
+
+        // Reference: the same invoke with no hook. The hook's own cost is the difference.
+        Run("Invoke GetCSWeaponDataFromKey (no hook)", "DynamicHook", () => function.Invoke(-1, "weapon_ak47"));
+
+        long pre = 0, post = 0;
+        Func<CounterStrikeSharp.API.Modules.Memory.DynamicFunctions.DynamicHook, HookResult> preHandler = hook =>
+        {
+            pre += hook.GetParam<int>(0) == -1 ? 1 : 0;
+            return HookResult.Continue;
+        };
+        Func<CounterStrikeSharp.API.Modules.Memory.DynamicFunctions.DynamicHook, HookResult> postHandler = hook =>
+        {
+            post += hook.GetReturn<IntPtr>() != IntPtr.Zero ? 1 : 0;
+            return HookResult.Continue;
+        };
+
+        function.Hook(preHandler, HookMode.Pre);
+        function.Hook(postHandler, HookMode.Post);
+        try
+        {
+            // KHook inserts a hook asynchronously when the function already has a detour.
+            Assert.True(await TestUtils.WaitUntil(() =>
+            {
+                function.Invoke(-1, "weapon_ak47");
+                return pre > 0 && post > 0;
+            }), "hook never became live");
+
+            pre = post = 0;
+            Run("Invoke GetCSWeaponDataFromKey (pre+post hook, one read each)", "DynamicHook",
+                () => function.Invoke(-1, "weapon_ak47"));
+
+            // The game calls it too (bots buying), so at least our own calls.
+            Assert.True(pre >= Iterations + WarmupIterations, $"pre handler ran {pre} times");
+            Assert.True(post >= Iterations + WarmupIterations, $"post handler ran {post} times");
+        }
+        finally
+        {
+            function.Unhook(preHandler, HookMode.Pre);
+            function.Unhook(postHandler, HookMode.Post);
+        }
+    }
+
     [Fact]
     public void Benchmark_NetMessage_Send()
     {
