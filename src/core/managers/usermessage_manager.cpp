@@ -192,7 +192,7 @@ KHook::Return<void> UserMessageManager::Hook_PostEvent(IGameEventSystem* pGameEv
             pCallback->Reset();
             pCallback->ScriptContext().Push(&message);
 
-            for (auto fnMethodToCall : pCallback->GetFunctions())
+            for (auto fnMethodToCall : pCallback->SnapshotFunctions())
             {
                 if (!fnMethodToCall) continue;
                 fnMethodToCall(&pCallback->ScriptContextStruct());

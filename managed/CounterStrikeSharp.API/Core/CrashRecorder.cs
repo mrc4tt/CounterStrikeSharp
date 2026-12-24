@@ -34,6 +34,7 @@ namespace CounterStrikeSharp.API.Core
         private const int EntryPluginOffset = 8, EntryPluginLength = 48;
         private const int EntryKindOffset = 56, EntryKindLength = 16;
         private const int EntryDetailOffset = 72, EntryDetailLength = 184;
+        private const int EntryLabelSize = EntrySize - EntryPluginOffset;
 
         private const int MaxDepth = 8, ActivitySize = 128, ExceptionSize = 8;
         private const int DepthOffset = 16;
@@ -111,6 +112,50 @@ namespace CounterStrikeSharp.API.Core
             }
 
             return previousOwner;
+        }
+
+        /// <summary>
+        /// <see cref="Enter(string, string, string)"/> for a caller that dispatches often: the three
+        /// strings come pre-encoded from <see cref="EncodeLabel"/>, so entering is a time stamp and a copy.
+        /// </summary>
+        internal static string? Enter(string owner, byte[] label)
+        {
+            var previousOwner = CurrentOwner;
+            CurrentOwner = owner;
+            if (!Enabled) return previousOwner;
+
+            if (_depth < MaxDepth && label.Length == EntryLabelSize)
+            {
+                var entry = _context + CurrentOffset + _depth * EntrySize;
+                *(long*)entry = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                label.AsSpan().CopyTo(new Span<byte>(entry + EntryPluginOffset, EntryLabelSize));
+            }
+
+            _depth++;
+            *(uint*)(_context + DepthOffset) = (uint)_depth;
+            return previousOwner;
+        }
+
+        /// <summary>The part of an entry after its time stamp: plugin, kind and detail, as WriteEntry lays them out.</summary>
+        internal static byte[] EncodeLabel(string owner, string kind, string detail)
+        {
+            var label = new byte[EntryLabelSize];
+            try
+            {
+                fixed (byte* buffer = label)
+                {
+                    WriteString(buffer, EntryPluginLength, owner);
+                    WriteString(buffer + EntryKindOffset - EntryPluginOffset, EntryKindLength, kind);
+                    WriteString(buffer + EntryDetailOffset - EntryPluginOffset, EntryDetailLength, detail);
+                }
+            }
+            catch
+            {
+                // Best effort, like the rest of the recorder: an all-zero label reads as empty strings.
+                Array.Clear(label);
+            }
+
+            return label;
         }
 
         internal static void Exit(string? previousOwner)

@@ -373,6 +373,14 @@ namespace CounterStrikeSharp.API.Core
                 arg = 0;
             }
 
+            // A callback's return value (HookResult, bool, int, ...) is by far the common case:
+            // write it straight into the result slot instead of Convert.ChangeType +
+            // Marshal.SizeOf + Marshal.StructureToPtr, which ran on every dispatch.
+            if (TrySetResultPrimitive(context, arg))
+            {
+                return;
+            }
+
             if (arg.GetType().IsEnum)
             {
                 arg = Convert.ChangeType(arg, arg.GetType().GetEnumUnderlyingType());
@@ -401,6 +409,56 @@ namespace CounterStrikeSharp.API.Core
             if (Marshal.SizeOf(arg.GetType()) <= 8)
             {
                 SetResultUnsafe(context, arg);
+            }
+        }
+
+        /// <summary>
+        /// Writes a value into the result slot without boxing or Marshal.StructureToPtr.
+        /// The slot is zeroed first, so a value narrower than 8 bytes reads the same as before.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static unsafe void SetResultRaw<T>(fxScriptContext* cxt, T value) where T : unmanaged
+        {
+            *(long*)(&cxt->result[0]) = 0;
+            *(T*)(&cxt->result[0]) = value;
+        }
+
+        // Mirrors TryPushPrimitive. bool is written as a 4-byte 1/0, which is what
+        // Marshal.StructureToPtr produced for a boxed bool.
+        private static unsafe bool TrySetResultPrimitive(fxScriptContext* context, object arg)
+        {
+            switch (arg)
+            {
+                case HookResult hookResult: SetResultRaw(context, (int)hookResult); return true;
+                case IntPtr p: SetResultRaw(context, p); return true;
+                case int i: SetResultRaw(context, i); return true;
+                case uint u: SetResultRaw(context, u); return true;
+                case float f: SetResultRaw(context, f); return true;
+                case bool b: SetResultRaw(context, b ? 1 : 0); return true;
+                case long l: SetResultRaw(context, l); return true;
+                case ulong ul: SetResultRaw(context, ul); return true;
+                case double d: SetResultRaw(context, d); return true;
+                case UIntPtr up: SetResultRaw(context, up); return true;
+                case short sh: SetResultRaw(context, sh); return true;
+                case ushort ush: SetResultRaw(context, ush); return true;
+                case byte by: SetResultRaw(context, by); return true;
+                case sbyte sb: SetResultRaw(context, sb); return true;
+                case Enum:
+                    switch (Type.GetTypeCode(arg.GetType()))
+                    {
+                        case TypeCode.Int32: SetResultRaw(context, (int)arg); return true;
+                        case TypeCode.UInt32: SetResultRaw(context, (uint)arg); return true;
+                        case TypeCode.Int64: SetResultRaw(context, (long)arg); return true;
+                        case TypeCode.UInt64: SetResultRaw(context, (ulong)arg); return true;
+                        case TypeCode.Int16: SetResultRaw(context, (short)arg); return true;
+                        case TypeCode.UInt16: SetResultRaw(context, (ushort)arg); return true;
+                        case TypeCode.Byte: SetResultRaw(context, (byte)arg); return true;
+                        case TypeCode.SByte: SetResultRaw(context, (sbyte)arg); return true;
+                    }
+
+                    return false;
+                default:
+                    return false;
             }
         }
 

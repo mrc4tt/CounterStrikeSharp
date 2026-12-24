@@ -63,6 +63,53 @@ public class ScriptContextPrimitiveTests
 
     [Theory]
     [MemberData(nameof(Values))]
+    [InlineData(HookResult.Continue)]
+    [InlineData(HookResult.Changed)]
+    [InlineData(HookResult.Handled)]
+    [InlineData(HookResult.Stop)]
+    public unsafe void SetResultWritesTheSameBytesAsStructureToPtr(object value)
+    {
+        var context = new ScriptContext();
+        var actual = new byte[8];
+        fixed (fxScriptContext* cxt = &context.m_extContext)
+        {
+            // A stale result must not leak into the bytes a narrow value leaves untouched.
+            *(ulong*)cxt->result = ulong.MaxValue;
+            context.SetResult(value, cxt);
+            new ReadOnlySpan<byte>(cxt->result, 8).CopyTo(actual);
+        }
+
+        Assert.Equal(ReferenceSlot(value), actual);
+    }
+
+    [Fact]
+    public void CrashLabelIsLaidOutLikeAnEntryWithoutItsTimeStamp()
+    {
+        // css_crash_context.h: plugin[48] at 8, kind[16] at 56, detail[184] at 72 of a 256-byte entry.
+        var label = CrashRecorder.EncodeLabel("MyPlugin", "listener", "MyPlugin.OnTick");
+
+        Assert.Equal(248, label.Length);
+        Assert.Equal("MyPlugin", ReadCString(label, 0, 48));
+        Assert.Equal("listener", ReadCString(label, 48, 16));
+        Assert.Equal("MyPlugin.OnTick", ReadCString(label, 64, 184));
+
+        // Too long: truncated to fit, still NUL-terminated inside its own field.
+        var longLabel = CrashRecorder.EncodeLabel(new string('p', 100), new string('k', 100), new string('d', 500));
+        Assert.Equal(new string('p', 47), ReadCString(longLabel, 0, 48));
+        Assert.Equal(new string('k', 15), ReadCString(longLabel, 48, 16));
+        Assert.Equal(new string('d', 183), ReadCString(longLabel, 64, 184));
+    }
+
+    private static string ReadCString(byte[] buffer, int offset, int size)
+    {
+        var field = buffer.AsSpan(offset, size);
+        var end = field.IndexOf((byte)0);
+        Assert.True(end >= 0, "field is not NUL-terminated");
+        return System.Text.Encoding.UTF8.GetString(field[..end]);
+    }
+
+    [Theory]
+    [MemberData(nameof(Values))]
     public unsafe void GetResultReadsTheSameValueAsPtrToStructure(object value)
     {
         if (value.GetType().IsEnum) return; // enums take the unchanged Enum.ToObject path
