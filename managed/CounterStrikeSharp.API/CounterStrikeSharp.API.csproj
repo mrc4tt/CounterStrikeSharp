@@ -55,12 +55,14 @@
                both), and commit CompatibilitySuppressions.xml.
              - Schema sync: game-driven schema removals are recorded the same way by
                cs2-schema-sync (server-ops), so they show up in the schema PR's diff.
-             - Re-baseline after a release: replace ApiCompat/<ver>.dll with that release's
-               addons/counterstrikesharp/api/CounterStrikeSharp.API.dll, point
-               ApiCompatContractAssembly at it, delete CompatibilitySuppressions.xml.
+             - Re-baseline after a release: eng/rebaseline-apicompat.sh (replaces
+               ApiCompat/<ver>.dll with that release's addons/counterstrikesharp/api/
+               CounterStrikeSharp.API.dll, points ApiCompatContractAssembly at it, deletes
+               CompatibilitySuppressions.xml). Members added since the baseline are not
+               protected until this is done.
              CP0003 (assembly version differs from the baseline) is in NoWarn. -->
         <ApiCompatValidateAssemblies>true</ApiCompatValidateAssemblies>
-        <ApiCompatContractAssembly>.\ApiCompat\v1.0.410.dll</ApiCompatContractAssembly>
+        <ApiCompatContractAssembly>.\ApiCompat\v1.0.414.dll</ApiCompatContractAssembly>
     </PropertyGroup>
     <ItemGroup>
         <None Remove="Modules\Commands\CommandInfo" />
