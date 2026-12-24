@@ -618,7 +618,7 @@ namespace CounterStrikeSharp.API.Core
 			_ctx.SetIdentifier(0x4F5B80D0);
 			_ctx.Invoke();
 			_ctx.CheckErrors();
-			return (T)_ctx.GetResult(typeof(T));
+			return _ctx.GetResultArg<T>();
 		}
 
         public static void DynamicHookSetReturn<T>(IntPtr hook, int datatype, T value){
@@ -641,7 +641,7 @@ namespace CounterStrikeSharp.API.Core
 			_ctx.SetIdentifier(0x5F5ABDD5);
 			_ctx.Invoke();
 			_ctx.CheckErrors();
-			return (T)_ctx.GetResult(typeof(T));
+			return _ctx.GetResultArg<T>();
 		}
 
         public static void DynamicHookSetParam<T>(IntPtr hook, int datatype, int paramindex, T value){

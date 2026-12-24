@@ -89,6 +89,19 @@ namespace CounterStrikeSharp.API.Modules.Memory
             return null;
         }
 
+        // ToValidDataType without the exception (and without ToDataType's warning).
+        internal static DataType? ToDataTypeOrNull(this Type type)
+        {
+            try
+            {
+                return type.ToValidDataType();
+            }
+            catch (NotSupportedException)
+            {
+                return null;
+            }
+        }
+
         public static DataType ToValidDataType(this Type type)
         {
             if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Nullable<>))

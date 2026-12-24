@@ -31,6 +31,53 @@ enum DataType_t
     DATA_TYPE_VARIANT
 };
 
+// The decoded arguments of one hooked call. A frame is built for each of the pre, original
+// and post phases of every call to a hooked function, so this must not allocate: a
+// std::vector here was three malloc/free pairs per hooked call. Up to kInline arguments
+// live in the frame itself; more than that (no engine function CounterStrikeSharp binds
+// comes close) falls back to the heap.
+class DynamicHookArguments
+{
+  public:
+    static constexpr size_t kInline = 16;
+
+    explicit DynamicHookArguments(size_t count) : m_count(count)
+    {
+        if (count > kInline)
+        {
+            m_heap = std::make_unique<DCValue[]>(count);
+            m_data = m_heap.get();
+        }
+        else
+            m_data = m_inline;
+        std::memset(m_data, 0, sizeof(DCValue) * count);
+    }
+    // m_data points into this object.
+    DynamicHookArguments(const DynamicHookArguments&) = delete;
+    DynamicHookArguments& operator=(const DynamicHookArguments&) = delete;
+
+    size_t size() const { return m_count; }
+    DCValue& operator[](size_t index) { return m_data[index]; }
+    const DCValue& operator[](size_t index) const { return m_data[index]; }
+    // Bounds-checked like std::vector::at: managed code passes the index.
+    DCValue& at(size_t index)
+    {
+        if (index >= m_count) throw std::out_of_range("Hook argument index is out of range");
+        return m_data[index];
+    }
+    const DCValue& at(size_t index) const
+    {
+        if (index >= m_count) throw std::out_of_range("Hook argument index is out of range");
+        return m_data[index];
+    }
+
+  private:
+    size_t m_count;
+    DCValue* m_data;
+    DCValue m_inline[kInline];
+    std::unique_ptr<DCValue[]> m_heap;
+};
+
 // An invocation-local handle exposed to managed DynamicHook. Arguments are
 // decoded from the platform ABI by dyncallback, not from a private detour.
 class DynamicHookContext
@@ -56,7 +103,7 @@ class DynamicHookContext
 
     const std::vector<DataType_t>& types;
     DataType_t returnType;
-    std::vector<DCValue> arguments;
+    DynamicHookArguments arguments;
     DCValue result{};
     bool argumentsChanged = false;
     bool returnChanged = false;
