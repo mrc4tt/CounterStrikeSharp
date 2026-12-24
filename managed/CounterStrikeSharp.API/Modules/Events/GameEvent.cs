@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 /*
  *  This file is part of CounterStrikeSharp.
  *  CounterStrikeSharp is free software: you can redistribute it and/or modify
@@ -92,16 +93,19 @@ namespace CounterStrikeSharp.API.Modules.Events
 
         public T Get<T>(string name)
         {
+            // Each branch is a JIT-time constant for a value type T, so the primitive getters
+            // (every generated event property) return without boxing the value.
+            if (typeof(T) == typeof(int)) { var v = GetInt(name); return Unsafe.As<int, T>(ref v); }
+            if (typeof(T) == typeof(bool)) { var v = GetBool(name); return Unsafe.As<bool, T>(ref v); }
+            if (typeof(T) == typeof(float)) { var v = GetFloat(name); return Unsafe.As<float, T>(ref v); }
+            if (typeof(T) == typeof(ulong)) { var v = GetUint64(name); return Unsafe.As<ulong, T>(ref v); }
+            if (typeof(T) == typeof(long)) { var v = (long)GetUint64(name); return Unsafe.As<long, T>(ref v); }
+
             var type = typeof(T);
             object result = type switch
             {
-                _ when type == typeof(float) => GetFloat(name),
                 _ when type == typeof(short) => GetInt(name),
-                _ when type == typeof(int) => GetInt(name),
                 _ when type == typeof(string) => GetString(name),
-                _ when type == typeof(bool) => GetBool(name),
-                _ when type == typeof(ulong) => GetUint64(name),
-                _ when type == typeof(long) => (long)GetUint64(name),
                 // This is a special case for player controllers as this method previously did not allow for nullable returns.
                 // So we return an invalid player controller if the player is not found.
                 _ when type == typeof(CCSPlayerController) => GetPlayer(name) ?? new CCSPlayerController(0),

@@ -104,12 +104,72 @@ void Push(DCCallVM* vm, DataType_t type, const DCValue& v)
             throw std::invalid_argument("Unsupported dynamic argument");
     }
 }
+// One call VM per nesting depth, per thread. The target can run into another hook (or back
+// into this one) before it returns, so a call cannot share the VM of the call it is inside;
+// it can reuse the VM of an earlier call at the same depth, which saves a malloc/free pair
+// on every hooked call. A call deeper or wider than the pool covers gets a VM of its own.
+class CallVmLease
+{
+  public:
+    explicit CallVmLease(size_t argumentCount)
+    {
+        auto& pool = Pool();
+        if (argumentCount <= kPooledArguments && pool.depth < kPooledDepth)
+        {
+            auto& slot = pool.vms[pool.depth];
+            if (!slot) slot = dcNewCallVM((kPooledArguments + 8) * 16);
+            if (slot)
+            {
+                m_vm = slot;
+                m_pooled = true;
+                ++pool.depth;
+                return;
+            }
+        }
+        m_vm = dcNewCallVM((argumentCount + 8) * 16);
+        if (!m_vm) throw std::bad_alloc();
+    }
+    ~CallVmLease()
+    {
+        if (m_pooled) --Pool().depth;
+        else
+            dcFree(m_vm);
+    }
+    CallVmLease(const CallVmLease&) = delete;
+    CallVmLease& operator=(const CallVmLease&) = delete;
+
+    DCCallVM* get() const { return m_vm; }
+
+  private:
+    static constexpr size_t kPooledArguments = 16;
+    static constexpr size_t kPooledDepth = 8;
+
+    struct PoolState
+    {
+        DCCallVM* vms[kPooledDepth] = {};
+        size_t depth = 0;
+        ~PoolState()
+        {
+            for (auto* vm : vms)
+                if (vm) dcFree(vm);
+        }
+    };
+    static PoolState& Pool()
+    {
+        thread_local PoolState pool;
+        return pool;
+    }
+
+    DCCallVM* m_vm = nullptr;
+    bool m_pooled = false;
+};
+
 DCValue Call(void* address, const DynamicHookContext& frame)
 {
-    // A fresh VM is necessary: the target can recursively invoke another hook.
-    auto vm = std::unique_ptr<DCCallVM, decltype(&dcFree)>(dcNewCallVM((frame.arguments.size() + 8) * 16), dcFree);
-    if (!vm) throw std::bad_alloc();
+    CallVmLease vm(frame.arguments.size());
     dcMode(vm.get(), DC_CALL_C_DEFAULT);
+    // A pooled VM still holds the arguments of the last call made at this depth.
+    dcReset(vm.get());
     for (size_t i = 0; i < frame.arguments.size(); ++i)
         Push(vm.get(), frame.types[i], frame.arguments[i]);
     DCValue result{};
