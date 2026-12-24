@@ -2524,7 +2524,7 @@ namespace CounterStrikeSharp.API.Core
 			var _ctx = ScriptContext.GlobalScriptContext;
 			_ctx.Reset();
 			_ctx.PushPrimitive(vector);
-			_ctx.SetIdentifier(0xEAF6FE79);
+			_ctx.SetIdentifier(0xE8B1BD59);
 			_ctx.Invoke();
 			_ctx.CheckErrors();
 			return _ctx.GetResultPrimitive<float>();
