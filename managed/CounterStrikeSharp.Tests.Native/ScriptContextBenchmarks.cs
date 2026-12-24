@@ -287,6 +287,36 @@ public class ScriptContextBenchmarks
     // ── Entity lifecycle ────────────────────────────────────────────────
 
     [Fact]
+    public async Task Benchmark_PlayerButtons()
+    {
+        var bot = await TestUtils.EnsureAliveBot();
+        ulong sink = 0;
+        Run("CCSPlayerController.Buttons", "Entity Lifecycle", () => sink += (ulong)bot.Buttons);
+        GC.KeepAlive(sink);
+    }
+
+    [Fact]
+    public async Task Benchmark_MyWeapons_Enumerate()
+    {
+        var bot = await TestUtils.EnsureAliveBot();
+        var weapons = bot.PlayerPawn.Value!.WeaponServices!.MyWeapons;
+        var count = weapons.Count;
+        if (count == 0)
+        {
+            Skip("bot has no weapons");
+            return;
+        }
+
+        uint sink = 0;
+        Run($"NetworkedVector MyWeapons foreach ({count} weapons)", "Entity Lifecycle", () =>
+        {
+            foreach (var weapon in weapons)
+                sink += weapon.Raw;
+        }, callsPerIteration: count);
+        GC.KeepAlive(sink);
+    }
+
+    [Fact]
     public void Benchmark_GetPlayerFromSlot()
     {
         Run("GetPlayerFromSlot", "Entity Lifecycle", () => { Utilities.GetPlayerFromSlot(0); });

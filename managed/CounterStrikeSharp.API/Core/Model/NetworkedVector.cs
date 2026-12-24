@@ -19,18 +19,40 @@ public partial class NetworkedVector<T> : NativeObject, IReadOnlyCollection<T>
 
     public unsafe uint Size => Unsafe.Read<uint>((void*)Handle);
 
-    public unsafe int Count => NativeAPI.GetNetworkVectorSize(Handle);
+    // The engine object is a CUtlVector<CEntityHandle>: int m_Size at +0, T* m_pMemory at +8.
+    // Count and the indexer read it directly. Each used to be a ScriptContext native, so walking
+    // a player's MyWeapons cost two native transitions per weapon, plus a reflection check.
+    private const int MemoryOffset = 8;
 
-    public T this[int index]
+    private static readonly bool IsHandleVector =
+        typeof(T).IsGenericType && typeof(T).GetGenericTypeDefinition() == typeof(CHandle<>);
+
+    public unsafe int Count
     {
         get
         {
-            if (!typeof(T).IsGenericType || typeof(T).GetGenericTypeDefinition() != typeof(CHandle<>))
+            var vector = Handle;
+            return vector == IntPtr.Zero ? NativeAPI.GetNetworkVectorSize(vector) : *(int*)vector;
+        }
+    }
+
+    public unsafe T this[int index]
+    {
+        get
+        {
+            if (!IsHandleVector)
             {
                 throw new NotSupportedException("Networked vectors currently only support CHandle<T>");
             }
 
-            return FastNew.CreateInstance<T, IntPtr>(NativeAPI.GetNetworkVectorElementAt(Handle, index));
+            var vector = Handle;
+            if (vector == IntPtr.Zero) return FastNew.CreateInstance<T, IntPtr>(NativeAPI.GetNetworkVectorElementAt(vector, index));
+
+            // The native read had no bounds check and returned a pointer into whatever follows.
+            if ((uint)index >= (uint)(*(int*)vector)) throw new ArgumentOutOfRangeException(nameof(index));
+
+            var elements = *(IntPtr*)(vector + MemoryOffset);
+            return FastNew.CreateInstance<T, IntPtr>(elements + index * sizeof(uint));
         }
     }
 
