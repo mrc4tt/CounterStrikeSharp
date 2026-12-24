@@ -254,7 +254,7 @@ bool CounterStrikeSharpMMPlugin::Load(PluginId id, ISmmAPI* ismm, char* error, s
         // init here; it is idempotent and globals::Initialize() runs it again.
         modules::Initialize();
         globals::gameConfig->ApplyCustomOverrides(utils::GamedataDirectory() + "/custom", update::ServerGameVersion(),
-                                                  update::SignatureResolves);
+                                                  update::ProbeSignature);
 
         // Before globals::Initialize(): its own signature scans should already get the fallback.
         gamedata::LoadVtableFallbacks(update::GamedataMatchesServerBuild());

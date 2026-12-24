@@ -1,6 +1,9 @@
 #pragma once
 
 #include <cctype>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -31,6 +34,16 @@ namespace counterstrikesharp::gamedata {
 //   exactly what points a hook at the wrong function after a game update.
 // - An overridden signature that does not resolve, where the core one does, is not applied for
 //   that key; the core signature stays and a warning names the file.
+// - "Resolves" is not "is the right function": a pattern matches wherever its bytes occur. So an
+//   override of a core key must also (with a SignatureProbe, which the server always passes):
+//     - land on the same address as the core signature while that one still works. A working
+//       core signature is the reference; an override pointing elsewhere is a stale or mistaken
+//       file, and it would move a core hook onto another function.
+//     - match exactly one place when the core signature is broken (the real use: a fix after a
+//       game update, before the feed has it). There is no reference then, so uniqueness is the
+//       only check; a hook on the wrong function is worse than a missing one.
+//   A key that is not in core is the operator's own: it is always added, and an ambiguous
+//   pattern only gets a warning.
 //
 // Engine-free so the merge can be tested without a game server; the resolver is a callback.
 
@@ -53,6 +66,16 @@ inline std::string NormalizeGameVersion(const std::string& version)
     }
     return out;
 }
+
+// Where a signature lands in the running binaries (0 = not found) and how many places it
+// matches (counting may stop early; anything above 1 means "not unique").
+struct SignatureProbeResult
+{
+    std::uintptr_t address = 0;
+    std::size_t matches = 0;
+};
+
+using SignatureProbe = std::function<SignatureProbeResult(const std::string& library, const std::string& signature)>;
 
 struct CustomFile
 {
@@ -125,12 +148,14 @@ inline void MergeEntry(nlohmann::json& entry, const nlohmann::json& patch, std::
 
 // Applies `files` to `core` in the given order. `serverTag` is the running build as
 // NormalizeGameVersion spells it (empty when unknown). `resolves` judges signatures against the
-// running binaries; without one, overrides are applied unchecked.
+// running binaries; without one, overrides are applied unchecked. `probe`, when given, replaces
+// it and adds the same-address / uniqueness rules described at the top of this file.
 inline CustomMergeResult ApplyCustomFiles(nlohmann::json& core,
                                           const std::vector<CustomFile>& files,
                                           const std::string& serverTag,
                                           const char* platform,
-                                          const update::SignatureResolver& resolves = {})
+                                          const update::SignatureResolver& resolves = {},
+                                          const SignatureProbe& probe = {})
 {
     CustomMergeResult result;
     if (!core.is_object()) core = nlohmann::json::object();
@@ -182,29 +207,79 @@ inline CustomMergeResult ApplyCustomFiles(nlohmann::json& core,
             detail::MergeEntry(merged, patch, applied.fields);
 
             const auto after = detail::PlatformSignatureOf(merged, platform);
-            if (resolves && !after.empty() && after != before && !resolves(detail::LibraryOf(merged), after))
+            const bool signatureChanged = !after.empty() && after != before;
+            const auto subject = file.name + ": " + key + " " + platform + " signature";
+
+            // Puts this platform's signature (and the library) back to what core had; the rest
+            // of the patch still applies.
+            const auto keepCoreSignature = [&]() {
+                if (before.empty()) merged["signatures"].erase(platform);
+                else
+                    merged["signatures"][platform] = before;
+
+                const bool hadSignatures = original.contains("signatures") && original["signatures"].is_object();
+                if (hadSignatures && original["signatures"].contains("library"))
+                    merged["signatures"]["library"] = original["signatures"]["library"];
+                else
+                    merged["signatures"].erase("library");
+                if (!hadSignatures && merged["signatures"].empty()) merged.erase("signatures");
+
+                const auto platformField = std::string("signatures.") + platform;
+                std::vector<std::string> kept;
+                for (auto& field : applied.fields)
+                    if (field != platformField && field != "signatures.library" && field != "signatures") kept.push_back(std::move(field));
+                applied.fields = std::move(kept);
+            };
+
+            if (signatureChanged && probe)
+            {
+                const auto found = probe(detail::LibraryOf(merged), after);
+                const auto coreFound = before.empty() ? SignatureProbeResult{} : probe(detail::LibraryOf(original), before);
+
+                if (found.address == 0)
+                {
+                    if (coreFound.address != 0)
+                    {
+                        keepCoreSignature();
+                        result.warnings.push_back(subject + " does not resolve, keeping the core gamedata.json one");
+                    }
+                    else
+                    {
+                        result.warnings.push_back(subject + " does not resolve");
+                    }
+                }
+                else if (added)
+                {
+                    if (found.matches > 1)
+                        result.warnings.push_back(subject + " matches more than one place; the first one is used, which may be "
+                                                            "another function. Make the pattern longer");
+                }
+                else if (coreFound.address != 0)
+                {
+                    if (found.address != coreFound.address)
+                    {
+                        keepCoreSignature();
+                        result.warnings.push_back(subject + " resolves to another address than the core gamedata.json one, which "
+                                                            "still works; keeping the core one");
+                    }
+                }
+                else if (found.matches > 1)
+                {
+                    keepCoreSignature();
+                    result.warnings.push_back(subject + " matches more than one place and the core one does not resolve, so there is "
+                                                        "nothing to tell the right match by; not applied. Make the pattern longer");
+                }
+            }
+            else if (signatureChanged && resolves && !resolves(detail::LibraryOf(merged), after))
             {
                 if (!before.empty() && resolves(detail::LibraryOf(original), before))
                 {
-                    // Keep the core signature and library for this key; the rest of the patch still applies.
-                    const auto& originalSigs = original["signatures"];
-                    merged["signatures"][platform] = before;
-                    if (originalSigs.contains("library")) merged["signatures"]["library"] = originalSigs["library"];
-                    else
-                        merged["signatures"].erase("library");
-
-                    const auto platformField = std::string("signatures.") + platform;
-                    std::vector<std::string> kept;
-                    for (auto& field : applied.fields)
-                        if (field != platformField && field != "signatures.library") kept.push_back(std::move(field));
-                    applied.fields = std::move(kept);
-
-                    result.warnings.push_back(file.name + ": " + key + " " + platform +
-                                              " signature does not resolve, keeping the core gamedata.json one");
+                    keepCoreSignature();
+                    result.warnings.push_back(subject + " does not resolve, keeping the core gamedata.json one");
                 }
                 else
                 {
-                    result.warnings.push_back(file.name + ": " + key + " " + platform + " signature does not resolve");
+                    result.warnings.push_back(subject + " does not resolve");
                 }
             }
 

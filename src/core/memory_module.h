@@ -127,6 +127,11 @@ class CModule
     // check and the gamedata status report, which must not mistake a fallback for a match.
     void* ScanSignature(const char* signature);
 
+    // How many places the pattern matches in the loaded module, counting up to `limit`. Unlike
+    // ScanSignature it does not skip linker stubs, so it can read one high: use it to ask
+    // "is this unique", next to a ScanSignature that found the address.
+    std::size_t CountSignatureMatches(const char* signature, std::size_t limit) const;
+
     void* FindInterface(std::string_view name);
 
     void* FindSymbol(const std::string& name);

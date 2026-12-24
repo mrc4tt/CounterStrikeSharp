@@ -25,7 +25,7 @@ class CGameConfig
     // Layers gamedata/custom/*.json over the core file (see core/gamedata_custom.h). Call once,
     // right after Init() and before anything reads from this config: it rebuilds the lookup
     // tables, so a pointer returned by GetSignature() & co. before the call would dangle.
-    void ApplyCustomOverrides(const std::string& directory, const std::string& serverTag, const update::SignatureResolver& resolves);
+    void ApplyCustomOverrides(const std::string& directory, const std::string& serverTag, const gamedata::SignatureProbe& probe);
     // The effective core gamedata (gamedata.json + custom/) as JSON, for the managed loader
     // (GET_CORE_GAMEDATA) so both sides read the same merge.
     const char* GetCoreJson();

@@ -96,13 +96,27 @@ Every `*.json` file here is layered on top of `gamedata.json` at startup, in fil
 
 ## What is checked, and what is not
 
-- **Found is not the same as correct.** A signature is only tested for matching *something* in
-  the game binary. A pattern that is too short or too general can match a different function,
-  and it is then used without a warning. Make signatures long enough to match exactly one place.
-- An overridden **signature** that does not resolve while the `gamedata.json` one does is not
-  applied; the core signature stays and the server log says which file and key.
-- A signature for a **new key** that does not resolve is still added, with a warning. It fails
-  when something uses it.
+A signature matches wherever its bytes occur in the game binary, so "it was found" does not
+mean "it is the right function". What happens depends on whose key it is:
+
+**A key that CounterStrikeSharp has (`Host_Say`, ...)**
+
+- While the core signature still works, your override is used only when it lands on the **same
+  address**. If it points somewhere else, the core one is kept: an override that disagrees with
+  a working signature is almost always an old or mistaken file.
+- When the core signature is broken (the real use: a fix after a CS2 update), your override is
+  used only when it matches **exactly one place**. With several matches there is nothing to tell
+  the right one by, and the override is not applied. Make the pattern longer.
+- An override that is not found at all does not replace a core signature that works.
+
+**A key of your own (not in `gamedata.json`)**
+
+- It is always added. If its signature is not found, or matches more than one place (the first
+  match is then used, which may be another function), the server log warns. It is your plugin
+  that uses it, so it is yours to get right.
+
+**Not checked at all**
+
 - **Offsets and patches are not checked.** They are applied as written.
 - Only this server's platform is checked: a `windows` signature is not tested on Linux.
 - A core key you override no longer falls back to its vtable slot when its signature fails.
@@ -125,6 +139,9 @@ until you update it.
 | `Gamedata: skipping custom/x.json, it is not valid JSON` | fix the file |
 | `Gamedata: custom/x.json: Key linux signature does not resolve, keeping the core gamedata.json one` | your override was not used |
 | `Gamedata: custom/x.json: Key linux signature does not resolve` | new key, will fail on use |
+| `Gamedata: custom/x.json: Key linux signature resolves to another address than the core gamedata.json one, which still works; keeping the core one` | your override was not used |
+| `Gamedata: custom/x.json: Key linux signature matches more than one place and the core one does not resolve ...; not applied` | make the pattern longer |
+| `Gamedata: custom/x.json: Key linux signature matches more than one place; the first one is used ...` | own key: make the pattern longer |
 
 ## Other files
 
