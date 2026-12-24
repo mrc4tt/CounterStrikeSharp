@@ -32,6 +32,7 @@
 #include "core/khook_original_return.h"
 #include "core/khook_verified.h"
 #include "core/log.h"
+#include "core/metamod_build.h"
 #include "core/managers/con_command_manager.h"
 #include "core/managers/entity_manager.h"
 #include "core/managers/event_manager.h"
@@ -173,6 +174,24 @@ bool CounterStrikeSharpMMPlugin::Load(PluginId id, ISmmAPI* ismm, char* error, s
         GET_V_IFACE_ANY(GetServerFactory, globals::gameEntities, ISource2GameEntities, SOURCE2GAMEENTITIES_INTERFACE_VERSION);
         g_pCVar = globals::cvars;
         g_pSource2GameEntities = globals::gameEntities;
+
+        // API 18 alone does not guarantee the IKHook slots we call: see core/metamod_build.h.
+        {
+            ConVarRefAbstract metamodVersion("metamod_version");
+            if (metamodVersion.IsValidRef() && metamodVersion.IsConVarDataValid())
+            {
+                CBufferString version;
+                metamodVersion.GetValueAsString(version, CSplitScreenSlot(0));
+                if (metamod_build::IsTooOld(version.Get()))
+                {
+                    snprintf(error, maxlen, "CounterStrikeSharp requires Metamod build %d or newer, this is %s. Update Metamod:Source.",
+                             metamod_build::kMinimumBuild, version.Get());
+                    CSSHARP_CORE_CRITICAL("{}", error);
+                    return false;
+                }
+                CSSHARP_CORE_DEBUG("Metamod version: {}", version.Get());
+            }
+        }
         interfaces::pGameResourceServiceServer = (CGameResourceService*)g_pGameResourceServiceServer;
         CSSHARP_CORE_DEBUG("pGameResourceServiceServer resolved: {}", (void*)interfaces::pGameResourceServiceServer);
 

@@ -23,6 +23,7 @@ add_executable(css_unit_tests
     test_gamedata_update_guard.cpp
     test_gamedata_upload.cpp
     test_gamedata_binaries.cpp
+    test_metamod_build.cpp
     ${CMAKE_SOURCE_DIR}/src/core/gamedata_signature.cpp
     ${CMAKE_SOURCE_DIR}/src/core/gamedata_update_guard.cpp
     ${CMAKE_SOURCE_DIR}/libraries/tweetnacl/tweetnacl.c
