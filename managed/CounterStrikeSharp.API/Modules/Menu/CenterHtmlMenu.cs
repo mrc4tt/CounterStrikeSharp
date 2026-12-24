@@ -119,6 +119,7 @@ public class CenterHtmlMenuInstance : BaseMenuInstance
     // What the cached page was built from. Strings are compared by reference: the same object
     // has the same text, and a plugin that changes a title, colour or option text assigns a new one.
     private string? _page;
+    internal string? CurrentPage => _page; // for NativeTestsPlugin
     private object?[] _pageRefs = new object?[16];
     private int _pageOffset, _pageEnd, _pageFlags;
 
