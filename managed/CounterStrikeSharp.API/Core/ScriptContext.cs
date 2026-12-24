@@ -70,7 +70,7 @@ namespace CounterStrikeSharp.API.Core
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static ScriptContext InitGlobalScriptContext()
         {
-            _globalScriptContext = new ScriptContext();
+            _globalScriptContext = new ScriptContext { m_stringArena = GC.AllocateUninitializedArray<byte>(StringArenaSize, pinned: true) };
             return _globalScriptContext;
         }
 
@@ -118,6 +118,27 @@ namespace CounterStrikeSharp.API.Core
         public unsafe ScriptContext(fxScriptContext* context)
         {
             m_extContext = *context;
+        }
+
+        // String arguments of the per-thread GlobalScriptContext are encoded into this pinned
+        // buffer instead of one AllocHGlobal each. Every native that takes a name (event fields,
+        // convars, schema by name, chat) paid a malloc, a ConcurrentQueue round trip, a lock and
+        // a free per string. Same lifetime as before: a string stays valid until the outermost
+        // Invoke() on this context returns (GlobalCleanUp), so a native that calls back into
+        // managed code, whose handler calls further natives, still sees its own arguments: the
+        // nested pushes land behind them and nothing is rewound until the outer call is back.
+        // A string that does not fit takes the AllocHGlobal path below, as do all other contexts.
+        internal const int StringArenaSize = 8192;
+        private byte[]? m_stringArena;
+        private int m_stringArenaUsed;
+
+        // For tests.
+        internal unsafe bool IsInStringArena(IntPtr pointer)
+        {
+            var arena = m_stringArena;
+            if (arena == null) return false;
+            var start = (byte*)Unsafe.AsPointer(ref MemoryMarshal.GetArrayDataReference(arena));
+            return (byte*)pointer >= start && (byte*)pointer < start + arena.Length;
         }
 
         // Every native-to-managed callback creates a context, but most marshal no
@@ -511,6 +532,21 @@ namespace CounterStrikeSharp.API.Core
             }
 
             int maxBytes = Encoding.UTF8.GetMaxByteCount(str.Length);
+
+            var arena = m_stringArena;
+            if (arena != null && maxBytes + 1 <= arena.Length - m_stringArenaUsed)
+            {
+                // Pinned array: the address is stable for the array's lifetime.
+                var start = (byte*)Unsafe.AsPointer(ref MemoryMarshal.GetArrayDataReference(arena)) + m_stringArenaUsed;
+                int length = Encoding.UTF8.GetBytes(str, new Span<byte>(start, maxBytes));
+                start[length] = 0;
+                m_stringArenaUsed += length + 1;
+
+                *(IntPtr*)(&cxt->functionData[8 * cxt->numArguments]) = (IntPtr)start;
+                cxt->numArguments++;
+                return;
+            }
+
             var ptr = Marshal.AllocHGlobal(maxBytes + 1);
 
             var dest = new Span<byte>((void*)ptr, maxBytes + 1);
@@ -824,6 +860,8 @@ namespace CounterStrikeSharp.API.Core
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal void GlobalCleanUp()
         {
+            m_stringArenaUsed = 0;
+
             var finalizers = ms_finalizers;
             if (finalizers != null && !finalizers.IsEmpty)
             {
