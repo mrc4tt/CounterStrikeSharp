@@ -208,6 +208,12 @@ namespace CounterStrikeSharp.API.Core
     {
         private static CoreConfigData _coreConfig = new CoreConfigData();
 
+        // For css_doctor (Core/Diagnostics/Doctor.cs). The native side owns the updater and reads
+        // core.json itself; these only report what it was told.
+        internal static bool GamedataAutoUpdateEnabled => _coreConfig.AutoUpdateEnabled;
+
+        internal static string GamedataAutoUpdateUrl => _coreConfig.AutoUpdateURL;
+
         private readonly ICommandManager _commandManager;
         private readonly ILogger<CoreConfig> _logger;
 

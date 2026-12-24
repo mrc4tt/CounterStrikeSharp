@@ -713,6 +713,16 @@ namespace CounterStrikeSharp.API.Core
                             "  gc - run full garbage collections first (stalls the server for a moment), so the\n" +
                             "       numbers show what is still referenced and unloaded plugins can be judged.",
             });
+            _commandManager.RegisterCommand(new("css_gamedata", "Print the gamedata status: signatures that don't resolve and what the updater did.",
+                (caller, info) => Diagnostics.Doctor.PrintGamedata(info, RootDirectory))
+            {
+                ExecutableBy = CommandUsage.SERVER_ONLY,
+            });
+            _commandManager.RegisterCommand(new("css_doctor", "Check versions, gamedata, updates and plugins; paste the output when asking for help.",
+                (caller, info) => Diagnostics.Doctor.PrintDoctor(info, RootDirectory, _pluginManager.GetLoadedPlugins()))
+            {
+                ExecutableBy = CommandUsage.SERVER_ONLY,
+            });
             _commandManager.RegisterCommand(new("css_lang", "Set Counter-Strike Sharp language.", OnLangCommand)
             {
                 ExecutableBy = CommandUsage.CLIENT_AND_SERVER,
