@@ -1,0 +1,29 @@
+{
+  "_readme": "EXAMPLE, not loaded: only files ending in .json are read. Copy it to my-signatures.json, replace the entries with your own, restart the server. Keys starting with _ are notes and are ignored. The byte patterns below are placeholders that match nothing.",
+
+  "_gameVersion": "1.42.0.2",
+
+  "_note_1": "ADD a function CounterStrikeSharp does not have. Give the library and a signature for each platform you run.",
+  "MyPlugin_SomeFunction": {
+    "signatures": {
+      "library": "server",
+      "linux": "DE AD BE EF DE AD BE EF ? ? ? ? DE AD BE EF",
+      "windows": "DE AD BE EF DE AD BE EF ? ? ? ? DE AD BE EF"
+    }
+  },
+
+  "_note_2": "ADD an offset (a vtable index or a struct offset).",
+  "MyPlugin_SomeOffset": {
+    "offsets": {
+      "linux": 123,
+      "windows": 122
+    }
+  },
+
+  "_note_3": "FIX one platform of a function CounterStrikeSharp already has. Only what you write is replaced: the windows signature and the library stay as they are in gamedata.json. This entry is switched off by the underscore in front of its name; remove the underscore to use it, with a real signature.",
+  "_Host_Say": {
+    "signatures": {
+      "linux": "DE AD BE EF DE AD BE EF ? ? ? ? DE AD BE EF"
+    }
+  }
+}
