@@ -217,8 +217,21 @@ namespace CounterStrikeSharp.API.Core.Plugin
         {
             Server.NextWorldUpdate(() =>
             {
-                _logger.LogInformation("Reloading plugin {Name}", Plugin.ModuleName);
-                Loader = eventargs.Loader;
+                // The event is raised on a pool thread and only handled here, a frame later. In
+                // between, css_plugins reload (RefreshLoader) may have replaced and disposed the
+                // loader that raised it, or the context may have been removed. Handling it anyway
+                // put the disposed loader back: Load() then threw ObjectDisposedException, the
+                // plugin stayed unloaded and the fresh loader leaked. The fresh loader has already
+                // read the new DLL, so there is nothing left to do.
+                if (_disposed || !ReferenceEquals(eventargs.Loader, Loader))
+                {
+                    _logger.LogDebug("Ignoring a hot reload queued before {Path} got a new loader", _path);
+                    return;
+                }
+
+                // Plugin is still null when the first load failed and the DLL was then fixed.
+                _logger.LogInformation("Reloading plugin {Name}",
+                    Plugin?.ModuleName ?? Path.GetFileNameWithoutExtension(_path));
                 try
                 {
                     Unload(hotReload: true);
