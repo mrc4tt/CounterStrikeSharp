@@ -27,6 +27,14 @@ public class RayTraceTests
         this.pawn = player.PlayerPawn.Value!;
     }
 
+    // From just above the bot's feet to far below it. 100 units is not always enough: bots move on their own,
+    // and one that is in the air, or on a clip brush these masks leave out, has no floor that close.
+    private (Vector Start, Vector End) DownToTheFloor()
+    {
+        var feet = pawn.AbsOrigin!;
+        return (feet + new Vector(0, 0, 8), feet + new Vector(0, 0, -8192));
+    }
+
     [Fact]
     public async Task Trace_AABB()
     {
@@ -69,7 +77,7 @@ public class RayTraceTests
         var angles = new QAngle(90, 0, 0);
         var result = Trace.TraceShape(start, angles, ignoreEntity: pawn,
             options: new TraceOptions { InteractsWith = Masks.SolidBrushOnly, InteractsExclude = Contents.Pickup });
-        Assert.True(result.DidHit());
+        Assert.True(result.DidHit(), $"no hit below the bot at {pawn.AbsOrigin}, on ground: {(pawn.Flags & (uint)PlayerFlags.FL_ONGROUND) != 0}");
         Assert.NotEqual(0ul, (ulong)result.Contents);
         Assert.True(result.Contents.HasFlag(Contents.Solid));
         Assert.True(result.Contents.HasFlag(Contents.StaticLevel));
@@ -83,11 +91,10 @@ public class RayTraceTests
     {
         await InitializeAsync();
 
-        var start = pawn.AbsOrigin!;
-        var end = start + new Vector(0, 0, -100);
+        var (start, end) = DownToTheFloor();
         var result = Trace.TraceHullShape(start, end, new Vector(0, 0, 0), new Vector(32, 32, 72), ignoreEntity: pawn,
             options: new TraceOptions { InteractsWith = Masks.SolidBrushOnly, InteractsExclude = Contents.Pickup });
-        Assert.True(result.DidHit());
+        Assert.True(result.DidHit(), $"no hit below the bot at {pawn.AbsOrigin}, on ground: {(pawn.Flags & (uint)PlayerFlags.FL_ONGROUND) != 0}");
         Assert.NotEqual(0ul, (ulong)result.Contents);
         Assert.True(result.Contents.HasFlag(Contents.Solid));
         Assert.True(result.Contents.HasFlag(Contents.StaticLevel));
@@ -101,11 +108,10 @@ public class RayTraceTests
     {
         await InitializeAsync();
 
-        var start = pawn.AbsOrigin!;
-        var end = start + new Vector(0, 0, -100);
+        var (start, end) = DownToTheFloor();
         var result = Trace.TraceEndShape(start, end, ignoreEntity: pawn,
             options: new TraceOptions { InteractsWith = Masks.SolidBrushOnly, InteractsExclude = Contents.Pickup });
-        Assert.True(result.DidHit());
+        Assert.True(result.DidHit(), $"no hit below the bot at {pawn.AbsOrigin}, on ground: {(pawn.Flags & (uint)PlayerFlags.FL_ONGROUND) != 0}");
         Assert.NotEqual(0ul, (ulong)result.Contents);
         Assert.True(result.Contents.HasFlag(Contents.Solid));
         Assert.True(result.Contents.HasFlag(Contents.StaticLevel));
@@ -182,8 +188,7 @@ public class RayTraceTests
     {
         await InitializeAsync();
 
-        var start = pawn.AbsOrigin! + new Vector(0, 0, 32);
-        var end = start + new Vector(0, 0, -200);
+        var (start, end) = DownToTheFloor();
         var expected = Trace.TraceEndShape(start, end, ignoreEntity: null,
             options: new TraceOptions { InteractsWith = Masks.SolidBrushOnly });
         Assert.True(expected.DidHit());
@@ -203,8 +208,7 @@ public class RayTraceTests
     {
         await InitializeAsync();
 
-        var start = pawn.AbsOrigin! + new Vector(0, 0, 32);
-        var end = start + new Vector(0, 0, -200);
+        var (start, end) = DownToTheFloor();
         var mins = new Vector(-8, -8, 0);
         var maxs = new Vector(8, 8, 16);
         var expected = Trace.TraceHullShape(start, end, mins, maxs, ignoreEntity: null,
