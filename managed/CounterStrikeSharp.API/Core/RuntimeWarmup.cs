@@ -60,7 +60,7 @@ internal static class RuntimeWarmup
             Marshal.FreeHGlobal(scratch);
         }
 
-        logger.LogInformation("Runtime warmup done in {Elapsed:F1} ms", sw.Elapsed.TotalMilliseconds);
+        logger.LogDebug("Runtime warmup done in {Elapsed:F1} ms", sw.Elapsed.TotalMilliseconds);
     }
 
     private static void Strings(IntPtr scratch)
