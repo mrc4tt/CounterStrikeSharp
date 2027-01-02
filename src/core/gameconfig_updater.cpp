@@ -2795,7 +2795,7 @@ void WriteGamedataStatus()
         // logs/gamedata-status.json to find out which function a plugin was about to miss.
         size_t nameWidth = sizeof("Signature") - 1;
         for (const auto& row : missing)
-            nameWidth = std::max(nameWidth, row.value("name", std::string()).size());
+            nameWidth = (std::max)(nameWidth, row.value("name", std::string()).size());
 
         std::string report = fmt::format("Gamedata: {} of {} signatures are not found in this server's game binaries\n\n", missing.size(), checked);
         report += fmt::format("   {:<{}}  {}\n", "Signature", nameWidth, "File");
