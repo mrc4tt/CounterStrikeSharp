@@ -1,9 +1,21 @@
+#! [Obsolete("Leaks unless released with NativeAPI.VectorFree. Use new Vector() instead, which owns and frees its memory.")]
 VECTOR_NEW: -> pointer
+VECTOR_FREE: pointer:pointer -> void
+#! [Obsolete("Leaks unless released with NativeAPI.Vector2dFree. Use new Vector2D() instead, which owns and frees its memory.")]
 VECTOR2D_NEW: -> pointer
+VECTOR2D_FREE: pointer:pointer -> void
+#! [Obsolete("Leaks unless released with NativeAPI.Vector4dFree. Use new Vector4D() instead, which owns and frees its memory.")]
 VECTOR4D_NEW: -> pointer
+VECTOR4D_FREE: pointer:pointer -> void
+#! [Obsolete("Leaks unless released with NativeAPI.Matrix3x4Free. Use new matrix3x4_t() instead, which owns and frees its memory.")]
 MATRIX3X4_NEW: -> pointer
+MATRIX3X4_FREE: pointer:pointer -> void
+#! [Obsolete("Leaks unless released with NativeAPI.QuaternionFree. Use new Quaternion() instead, which owns and frees its memory.")]
 QUATERNION_NEW: -> pointer
+QUATERNION_FREE: pointer:pointer -> void
+#! [Obsolete("Leaks unless released with NativeAPI.AngleFree. Use new QAngle() instead, which owns and frees its memory.")]
 ANGLE_NEW: -> pointer
+ANGLE_FREE: pointer:pointer -> void
 VECTOR_GET_X: vector:pointer -> float
 VECTOR_GET_Y: vector:pointer -> float
 VECTOR_GET_Z: vector:pointer -> float

@@ -42,6 +42,9 @@ public class PluginManager : IPluginManager
                 config.LoadInMemory = true;
             });
         var assembly = loader.LoadDefaultAssembly();
+        // In memory the library has no folder of its own, so the runtime no longer looks for native
+        // libraries next to it.
+        PluginNativeLibraryFallback.Attach(AssemblyLoadContext.GetLoadContext(assembly), Path.GetDirectoryName(path)!);
 
         if (CoreConfig.PluginResolveNugetPackages)
         {
@@ -117,7 +120,7 @@ public class PluginManager : IPluginManager
         {
             // Fence between framework init and plugin output: everything from here to the
             // summary table below comes from plugin Load/OnAllPluginsLoaded.
-            _logger.LogInformation("---- Loading {Count} plugin(s) ----", pluginAssemblyPaths.Count());
+            _logger.LogInformation("Plugins: loading {Count}", pluginAssemblyPaths.Count());
             foreach (var path in pluginAssemblyPaths)
             {
                 try
@@ -217,8 +220,8 @@ public class PluginManager : IPluginManager
         }
 
         sb.AppendLine(new string('-', ruleW));
-        sb.AppendLine(string.Format("  {0} loaded, {1} failed  |  CSSharp API v{2}",
-            loaded, failed, Api.GetVersion()));
+        sb.AppendLine(string.Format("  {0} loaded, {1} failed  |  CounterStrikeSharp v{2}",
+            loaded, failed, Api.GetReleaseVersion()));
         sb.Append(new string('=', ruleW));
 
         // The table itself is informational — log it at Info so the level tag
@@ -278,6 +281,7 @@ public class PluginManager : IPluginManager
         });
 
         assembly = loader.LoadDefaultAssembly();
+        PluginNativeLibraryFallback.Attach(AssemblyLoadContext.GetLoadContext(assembly), Path.GetDirectoryName(dependencyPath)!);
         _sharedAssemblies[dependencyAssemblyName.Name!] = assembly;
 
         return true;

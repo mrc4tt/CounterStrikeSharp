@@ -63,6 +63,33 @@ public class CommandManager : ICommandManager
         }
     }
 
+    /// <summary>
+    /// The framework's own commands. Plugin commands carry their plugin's name; css_1 to css_9 are
+    /// the menu keys, not something to type.
+    /// </summary>
+    internal List<(string Name, string Description)> GetCoreCommands() => _commandDefinitions.Values
+        .SelectMany(definitions => definitions)
+        .Where(definition => definition.PluginName == null && !IsMenuKey(definition.Name))
+        .Select(definition => (definition.Name, definition.Description))
+        // Registered by the native core (con_command_manager.cpp), so not in the list above.
+        .Append(("css_dump_schema", "Dump the schema symbols."))
+        .Append(("css_dump_leaks", "Dump CounterStrikeSharp leaks."))
+        .ToList();
+
+    private static bool IsMenuKey(string name) => name.Length == 5 && name.StartsWith("css_") && char.IsAsciiDigit(name[4]);
+
+    /// <summary>
+    /// The command overview <c>css</c> prints on the server console. Part of that command instead of
+    /// a css_help of its own: plugins register css_help for their "!help", and both would answer.
+    /// </summary>
+    internal static string FormatCoreCommands(IReadOnlyCollection<(string Name, string Description)> commands)
+    {
+        var width = commands.Max(command => command.Name.Length);
+        return "  Commands:\n" + string.Join('\n', commands
+            .OrderBy(command => command.Name, StringComparer.Ordinal)
+            .Select(command => $"    {command.Name.PadRight(width)}  {command.Description}"));
+    }
+
     private void HandleCommandInternal(int playerSlot, IntPtr commandInfo)
     {
         var caller = (playerSlot != -1) ? Utilities.GetPlayerFromSlot(playerSlot) : null;

@@ -47,5 +47,7 @@ public class SourceContextEnricher : ILogEventEnricher
             new ScalarValue("cssharp:" + name)));
         logEvent.AddOrUpdateProperty(new LogEventProperty(TagPropertyName,
             new ScalarValue(CoreLogging.FormatSourceTag("(cssharp:" + name + ")", CoreLogging.TagColorCore))));
+        logEvent.AddOrUpdateProperty(new LogEventProperty(CoreLogging.CompactHeadPropertyName,
+            new ScalarValue(CoreLogging.FormatCompactHead(logEvent.Level, CoreLogging.CompactCoreName, CoreLogging.TagColorCore))));
     }
 }

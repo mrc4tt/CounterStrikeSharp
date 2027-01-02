@@ -223,6 +223,14 @@ bool CounterStrikeSharpMMPlugin::Load(PluginId id, ISmmAPI* ismm, char* error, s
         // (cmdline, root dir) already printed at the default info level; everything from
         // here on honors LogVerbosity. SPDLOG_LEVEL env still overrides if set.
         Log::SetLevelFromString(globals::coreConfig->LogVerbosity);
+        Log::SetConsoleFormat(globals::coreConfig->ConsoleLogFormat);
+
+        // The first line of a start, once the config has said how lines look.
+#ifdef _WIN32
+        CSSHARP_CORE_INFO("CounterStrikeSharp v{} starting (Windows)", SEMVER);
+#else
+        CSSHARP_CORE_INFO("CounterStrikeSharp v{} starting (Linux)", SEMVER);
+#endif
 
         CSSHARP_CORE_DEBUG("CoreConfig loaded.");
 
@@ -321,11 +329,8 @@ bool CounterStrikeSharpMMPlugin::Load(PluginId id, ISmmAPI* ismm, char* error, s
         // to miss — a single error line scrolled past and the server looked "up" with no plugins.
         if (!globals::dotnetManager.Initialize())
         {
-            CSSHARP_CORE_ERROR("==================================================================");
-            CSSHARP_CORE_ERROR("Failed to initialize the .NET runtime. NO PLUGINS WILL LOAD.");
-            CSSHARP_CORE_ERROR("See the hostfxr / runtime error above (missing runtime, wrong");
-            CSSHARP_CORE_ERROR("version: CSSHARP_HOSTFXR_VERSION, or a broken dotnet/ folder).");
-            CSSHARP_CORE_ERROR("==================================================================");
+            CSSHARP_CORE_ERROR(
+                "NO PLUGINS ARE LOADED: CounterStrikeSharp could not start .NET. The lines above say why and how to fix it.");
         }
 
         // Install AFTER the .NET runtime so our SIGABRT handler runs first (prints the
@@ -337,7 +342,11 @@ bool CounterStrikeSharpMMPlugin::Load(PluginId id, ISmmAPI* ismm, char* error, s
         update::InstallStopSignalMarker();
 
         CSSHARP_CORE_DEBUG("Hooks added.");
-        hooks::LogHookSummary();
+
+        // The last line of a start. Plugin totals are in the table the managed side printed just
+        // above.
+        const int engineHooks = hooks::LogHookSummary();
+        CSSHARP_CORE_INFO("Ready: {} engine hooks installed", engineHooks);
 
         // Used by Metamod Console Commands
         g_pCVar = globals::cvars;

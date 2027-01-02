@@ -23,15 +23,17 @@ This is a maintained fork of [roflmuffin/CounterStrikeSharp](https://github.com/
 * **Extended Platform Support:** Built and tested for **Windows**, **Debian 13**, and **Ubuntu 24.04**.
 * **CommandLine API:** Added support for `GetCommandLineString`.
 * **Automatic GameData Updates:** Keeps offsets and signatures up-to-date automatically after CS2 updates.
+* **CSTV memory fix:** `tv_stoprecord` no longer fills the memory when `tv_delay` is set. Viewers watching with a delay may lose the picture for up to `tv_delay` seconds after a recording stops.
 
 ---
 
 ## 🚀 Installation
 
-1. Download the latest build for your OS from the **[Releases page](https://github.com/mrc4tt/CounterStrikeSharp/releases)**. 
-   *(Choose the `with-runtime` archive if this is your first time installing or if you don't have the .NET 10 runtime installed globally).*
-2. Extract the contents into your server's `game/csgo/` directory.
-3. Ensure [Metamod:Source](https://www.sourcemm.net/) is installed and configured properly.
+1. Install [Metamod:Source](https://www.sourcemm.net/), build 1463 or newer.
+2. Download the latest build for your OS from the **[Releases page](https://github.com/mrc4tt/CounterStrikeSharp/releases)**. Choose a `with-runtime` archive the first time.
+3. Extract the contents into your server's `game/csgo/` directory.
+
+**[INSTALL.md](INSTALL.md)** has the full guide: updating, switching from upstream CounterStrikeSharp, and what to do when something is wrong.
 
 For general plugin development and configuration guides, refer to the official [CounterStrikeSharp Documentation](https://docs.cssharp.dev/docs/guides/getting-started.html).
 

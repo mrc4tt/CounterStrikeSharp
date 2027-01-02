@@ -14,23 +14,35 @@ ADD_RESOURCE: name:string -> void
 PRECACHE_SOUND: name:string, preload:bool -> bool
 IS_SOUND_PRECACHED: name:string -> bool
 GET_SOUND_DURATION: name:string -> float
+#! [Obsolete("This native has no handler and throws when called. Use CounterStrikeSharp.API.Modules.Utils.Trace.")]
 CREATE_RAY_1: ray_type:int, vec1:pointer, vec2:pointer -> pointer
+#! [Obsolete("This native has no handler and throws when called. Use CounterStrikeSharp.API.Modules.Utils.Trace.")]
 CREATE_RAY_2: vec1:pointer, vec2:pointer, vec3:pointer, vec4:pointer -> pointer
+#! [Obsolete("This native has no handler and throws when called. Use CounterStrikeSharp.API.Modules.Utils.Trace.")]
 TRACE_RAY: ray:pointer, pTrace:pointer, trace_filter:pointer, flags:uint -> void
+#! [Obsolete("This native has no handler and throws when called. Use CounterStrikeSharp.API.Modules.Utils.Trace.")]
 NEW_SIMPLE_TRACE_FILTER: index_to_ignore:int -> pointer
+#! [Obsolete("This native has no handler and throws when called. Use CounterStrikeSharp.API.Modules.Utils.Trace.")]
 NEW_TRACE_FILTER_PROXY: -> pointer
+#! [Obsolete("This native has no handler and throws when called. Use CounterStrikeSharp.API.Modules.Utils.Trace.")]
 TRACE_FILTER_PROXY_SET_TRACE_TYPE_CALLBACK: trace_filter:pointer, callback:pointer -> void
+#! [Obsolete("This native has no handler and throws when called. Use CounterStrikeSharp.API.Modules.Utils.Trace.")]
 TRACE_FILTER_PROXY_SET_SHOULD_HIT_ENTITY_CALLBACK: trace_filter:pointer, callback:pointer -> void
+#! [Obsolete("This native has no handler and throws when called. Use CounterStrikeSharp.API.Modules.Utils.Trace.")]
 NEW_TRACE_RESULT: -> pointer
 GET_TICKED_TIME: -> double
 GET_NATIVE_STAT: stat:int -> long
 QUEUE_TASK_FOR_FRAME: tick:int, callback:func -> void
-GET_VALVE_INTERFACE: interfaceType:int, interfaceName:string -> pointer
 GET_CRASH_CONTEXT: -> pointer
+GET_VALVE_INTERFACE: interfaceType:int, interfaceName:string -> pointer
 GET_COMMAND_PARAM_VALUE: param:string, dataType:DataType_t, defaultValue:any -> any
 FIND_COMMAND_LINE_PARAM: param:string -> bool
 GET_COMMAND_LINE_PARAM: param:string, defaultValue:string -> string
 GET_COMMAND_LINE_STRING: -> string
 PRINT_TO_SERVER_CONSOLE: msg:string -> void
+#! // Records the suspect plugin natively so the SIGABRT fatal handler can name it
+#! // as the last console line if a garbage-collected-delegate FailFast terminates
+#! // the process. Identifier = hash_string("SET_FATAL_SUSPECT_PLUGIN").
+SET_FATAL_SUSPECT_PLUGIN: pluginName:string -> void
 DISCONNECT_CLIENT: slot:int, reason:int -> void
 CLIENT_PRINT: slot:int, hudDestination:int, msg:string -> void

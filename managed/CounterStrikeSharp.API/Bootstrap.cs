@@ -31,6 +31,9 @@ public static class Bootstrap
     {
         try
         {
+            // Before the first line is logged: see RawStandardStreams.
+            RawStandardStreams.Install();
+
             // Path to /game/csgo/addons/counterstrikesharp
             // Assembly lives at <addons>/counterstrikesharp/api/<dll>; Directory and Parent
             // are always present, so the null-forgiving derefs are safe.

@@ -165,6 +165,10 @@ public static unsafe class Trace
     public static bool CheckAreaOverlappingEntity(nint area, CBaseEntity entity, bool extrudeHullHeight = false)
         => NativeAPI.CheckAreaOverlappingEntity(area, entity.Handle, extrudeHullHeight);
 
+    /// <summary>Returns whether a nav area overlaps with an entity's bounding box.</summary>
+    public static bool CheckAreaOverlappingEntity(CCSNavArea area, CBaseEntity entity, bool extrudeHullHeight = false)
+        => NativeAPI.CheckAreaOverlappingEntity(area.Handle, entity.Handle, extrudeHullHeight);
+
     /// <summary>Returns the world-space axis-aligned bounding box of <paramref name="entity"/>.</summary>
     public static void GetEntityWorldSpaceAABB(CBaseEntity entity, out Vector mins, out Vector maxs)
     {

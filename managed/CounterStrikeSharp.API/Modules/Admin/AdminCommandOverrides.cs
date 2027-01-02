@@ -47,7 +47,7 @@ namespace CounterStrikeSharp.API.Modules.Admin
                     }
                 }
 
-                _logger.LogInformation("Loaded {Count} admin command overrides.", CommandOverrides.Count);
+                _logger.LogInformation("Admins: {Count} command override(s) loaded", CommandOverrides.Count);
             }
             catch (Exception ex)
             {

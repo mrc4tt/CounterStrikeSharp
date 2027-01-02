@@ -77,6 +77,9 @@ namespace CounterStrikeSharp.API.Core.Plugin
 
         public string? TerminationReason { get; private set; }
 
+        /// <summary>What the last load found out about the API this plugin was compiled against. For css_doctor.</summary>
+        internal PluginApiCheck.Result? ApiCheck { get; private set; }
+
         // TOOD: ServiceCollection
         private ILogger _logger = CoreLogging.Factory.CreateLogger<PluginContext>();
 
@@ -264,6 +267,8 @@ namespace CounterStrikeSharp.API.Core.Plugin
                 Diagnostics.MemStats.TrackLoadContext(defaultAssembly);
                 Diagnostics.PluginDiagnostics.Reset(Diagnostics.PluginDiagnostics.SafeAssemblyName(defaultAssembly));
 
+                ApiCheck = PluginApiCheck.Report(_logger, defaultAssembly, Diagnostics.PluginDiagnostics.SafeAssemblyName(defaultAssembly));
+
                 Type? pluginType = defaultAssembly.GetExportedTypes()
                     .FirstOrDefault(t => typeof(IPlugin).IsAssignableFrom(t));
 
@@ -298,12 +303,21 @@ namespace CounterStrikeSharp.API.Core.Plugin
                         // tick. blockWhenFull: false drops events during a storm instead of
                         // pushing backpressure onto the tick; the file sinks remain the
                         // durable record.
-                        .WriteTo.Async(a => a.Console(
-                            theme: CoreLogging.ConsoleTheme,
-                            outputTemplate:
-                            "{Timestamp:HH:mm:ss.fff} [" + CoreLogging.LevelToken +
-                            "] {PluginTag:l} {Message:lj}{NewLine}{Exception}"),
-                            bufferSize: 10000, blockWhenFull: false)
+                        // One sink per console format, as for the core logger (CoreLogging.cs).
+                        .WriteTo.Logger(classic => classic
+                            .Filter.ByIncludingOnly(_ => !CoreLogging.CompactConsole)
+                            .WriteTo.Async(a => a.Console(
+                                theme: CoreLogging.ConsoleTheme,
+                                outputTemplate:
+                                "{Timestamp:HH:mm:ss.fff} [" + CoreLogging.LevelToken +
+                                "] {PluginTag:l} {Message:lj}{NewLine}{Exception}"),
+                                bufferSize: 10000, blockWhenFull: false))
+                        .WriteTo.Logger(compact => compact
+                            .Filter.ByIncludingOnly(_ => CoreLogging.CompactConsole)
+                            .WriteTo.Async(a => a.Console(
+                                theme: CoreLogging.ConsoleTheme,
+                                outputTemplate: CoreLogging.CompactConsoleTemplate),
+                                bufferSize: 10000, blockWhenFull: false))
                         // log-<date>.txt is written by ONE sink owned by CoreLogging that every
                         // plugin forwards into; this logger does not open the file itself.
                         // Opening it per plugin needed Serilog's shared mode, whose named
@@ -505,7 +519,7 @@ namespace CounterStrikeSharp.API.Core.Plugin
             // Ignore version 0 for local development
             if (currentVersion > 0 && minimumApiVersion != null && minimumApiVersion > currentVersion)
                 throw new Exception(
-                    $"Plugin \"{Path.GetFileName(_path)}\" requires a newer version of CounterStrikeSharp. The plugin expects version [{minimumApiVersion}] but the current version is [{currentVersion}].");
+                    $"Plugin \"{Path.GetFileName(_path)}\" requires a newer version of CounterStrikeSharp. The plugin needs v1.0.{minimumApiVersion} or newer, this server runs v{Api.GetReleaseVersion()}.");
 
             // Pre-load line is Debug — the "Finished loading … in Nms" line below plus
             // the startup summary table already cover the roster. Keeps boot output lean.
@@ -636,6 +650,12 @@ namespace CounterStrikeSharp.API.Core.Plugin
             {
                 sb.AppendLine("Blame:     Version - the plugin needs a newer CounterStrikeSharp.");
                 sb.AppendLine("Action:    Update CounterStrikeSharp, or use an older release of the plugin.");
+            }
+            else if (root is MissingMemberException or TypeLoadException)
+            {
+                // The member or type is named in the error line above.
+                sb.AppendLine("Blame:     Version - the plugin was built against another version of CounterStrikeSharp, or of a library it uses.");
+                sb.AppendLine("Action:    Update CounterStrikeSharp and the plugin's shared libraries, or use a release of the plugin made for them.");
             }
             else if (throwInsideCssharp && pluginFrame == null)
             {

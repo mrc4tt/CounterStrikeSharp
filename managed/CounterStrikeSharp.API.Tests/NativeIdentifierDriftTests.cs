@@ -2,8 +2,10 @@ using System.Text.RegularExpressions;
 
 namespace CounterStrikeSharp.API.Tests;
 
-// Generated/Natives/API.cs is edited by hand (the generator is dormant), so nothing ties the
-// identifier a managed native passes to SetIdentifier to a handler the native side registers.
+// Generated/Natives/API.cs comes from src/scripting/natives/*.yaml (tooling/CodeGen.Natives; CI fails
+// when the checked-in file differs from what the generator writes), but nothing ties a name in the
+// .yaml, and so the identifier the managed native passes to SetIdentifier, to a handler the native
+// side registers.
 // A wrong one compiles, ships, and fails on a server the first time a plugin calls it:
 // "Native Handler was requested but not found". This test reads both sides from source.
 //

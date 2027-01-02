@@ -43,18 +43,20 @@ void ReportHookRegistration(const char* name, void** vtable, int slot, bool ok, 
                        reason != nullptr ? reason : "unknown reason");
 }
 
-void LogHookSummary()
+int LogHookSummary()
 {
-    // One Info line instead of one per hook: the per-hook list is at Debug, and every
+    // The count goes into the caller's "Ready" line: the per-hook list is at Debug, and every
     // failure already has its own ERROR line above.
-    if (s_hooksFailed == 0) CSSHARP_CORE_INFO("Engine hooks installed: {}", s_hooksInstalled);
-    else
+    if (s_hooksFailed != 0)
         CSSHARP_CORE_ERROR("Engine hooks installed: {}, FAILED: {} (see errors above)", s_hooksInstalled, s_hooksFailed);
+
+    const int installed = s_hooksInstalled;
 
     // Per load: the statics survive `meta unload` + `meta load` (the .so stays mapped), and the
     // count kept growing by one load's worth of hooks per reload.
     s_hooksInstalled = 0;
     s_hooksFailed = 0;
+    return installed;
 }
 
 } // namespace hooks

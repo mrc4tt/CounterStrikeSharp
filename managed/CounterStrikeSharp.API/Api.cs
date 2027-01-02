@@ -23,4 +23,13 @@ public class Api
         return Assembly.GetAssembly(typeof(BasePlugin))!.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!
             .InformationalVersion;
     }
+
+    /// <summary>
+    /// The release version as it is on the release page and in the zip names, e.g. "1.0.415". What
+    /// every message to a user shows; <see cref="GetVersion"/> is only its last number.
+    /// </summary>
+    internal static string GetReleaseVersion() => ParseReleaseVersion(GetVersionString());
+
+    /// <summary>"1.0.415+Branch.main.Sha.9d8b6be" gives "1.0.415". Pure.</summary>
+    internal static string ParseReleaseVersion(string informationalVersion) => informationalVersion.Split('+', 2)[0];
 }

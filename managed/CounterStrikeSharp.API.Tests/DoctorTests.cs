@@ -1,5 +1,6 @@
 using System;
 using CounterStrikeSharp.API.Core.Diagnostics;
+using CounterStrikeSharp.API.Core.Plugin;
 using Xunit;
 
 namespace CounterStrikeSharp.API.Tests;
@@ -28,6 +29,33 @@ public class DoctorTests
                                     "feed": "WeaponPaints/weaponpaints.json", "keys": [ { "name": "a", "changed": "signatures.linux" } ] } ],
                        "rolledBack": [ "gamedata/matchzy.json" ] } }
         """;
+
+    [Fact]
+    public void PluginApis_GroupedByVersionOldestFirst()
+    {
+        PluginApiCheck.Result Built(string version) => new(new Version(version), Array.Empty<string>());
+
+        Assert.Equal(new[]
+        {
+            "info  plugins were built against API unknown: Local; 1.0.305: Old; 1.0.381: A, B",
+            "ok    every plugin finds all API members it uses",
+        }, Doctor.FormatPluginApis(new[]
+        {
+            ("B", Built("1.0.381.0")), ("Old", Built("1.0.305.0")), ("A", Built("1.0.381.0")), ("Local", Built("1.0.0.0")),
+        }));
+        Assert.Empty(Doctor.FormatPluginApis(Array.Empty<(string, PluginApiCheck.Result)>()));
+    }
+
+    [Fact]
+    public void PluginApis_NamesWhatIsMissing()
+    {
+        var missing = new PluginApiCheck.Result(new Version(1, 0, 228, 0), new[] { "M1", "M2", "M3", "M4", "M5", "M6" });
+        var lines = Doctor.FormatPluginApis(new[] { ("Timer", missing) });
+
+        Assert.StartsWith("warn  Timer uses 6 API members this version does not have", lines[1]);
+        Assert.Equal("        M5", lines[6]);
+        Assert.Equal("        and 1 more", lines[7]);
+    }
 
     [Fact]
     public void GamedataStatus_Clean()

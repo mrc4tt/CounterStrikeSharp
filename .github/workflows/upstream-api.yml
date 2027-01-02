@@ -1,0 +1,33 @@
+name: Upstream API
+
+# Plugins are compiled against upstream's NuGet package and must run on this fork. Upstream adds
+# members in its releases, so this can fail without a change here: port what it lists.
+
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  pull_request:
+    paths:
+      - "managed/CounterStrikeSharp.API/**"
+      - "eng/check-upstream-api.sh"
+      - ".github/workflows/upstream-api.yml"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Compare with upstream's latest release
+        run: bash eng/check-upstream-api.sh

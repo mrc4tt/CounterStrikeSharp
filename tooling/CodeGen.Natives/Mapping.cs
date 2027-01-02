@@ -31,6 +31,7 @@ public class Mapping
                 return "Push((InputArgument)";
             case "charPtr":
             case "string":
+            case "string?":
                 return "PushString(";
         }
 
@@ -60,6 +61,8 @@ public class Mapping
                 return "IntPtr";
             case "string":
                 return "string";
+            case "string?":
+                return "string?";
             case "float":
                 return "float";
             case "double":

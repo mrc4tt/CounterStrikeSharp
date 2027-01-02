@@ -31,5 +31,7 @@ public class PluginNameEnricher : ILogEventEnricher
             new ScalarValue("plugin:" + Context.Plugin.ModuleName)));
         logEvent.AddPropertyIfAbsent(new LogEventProperty(TagPropertyName, new ScalarValue(
             CoreLogging.FormatSourceTag("(plugin:" + Context.Plugin.ModuleName + ")", CoreLogging.TagColorPlugin))));
+        logEvent.AddPropertyIfAbsent(new LogEventProperty(CoreLogging.CompactHeadPropertyName, new ScalarValue(
+            CoreLogging.FormatCompactHead(logEvent.Level, Context.Plugin.ModuleName, CoreLogging.TagColorPlugin))));
     }
 }

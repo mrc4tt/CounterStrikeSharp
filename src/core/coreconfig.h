@@ -46,6 +46,8 @@ class CCoreConfig
     // otherwise. Logged by update::TryUpdateGameConfig.
     std::string ReplacedAutoUpdateURL;
     std::string LogVerbosity = "information";
+    // "compact" or "classic": how log lines look on the server console (Log::SetConsoleFormat).
+    std::string ConsoleLogFormat = "compact";
     // Plugin gamedata auto-update (gameconfig_updater.cpp, core/gamedata_plugin_update.h): swaps
     // signatures that do not resolve in gamedata/*.json (not plugins/*/gamedata/ copies) for the
     // feed's, and sets offsets that moved in files known to be a feed file's, from the same site
@@ -54,11 +56,6 @@ class CCoreConfig
     // Crash-loop guard for gamedata updates (core/gamedata_update_guard.h): roll back an update
     // the server dies with twice in a row. Off: updates are never rolled back or held back.
     bool GamedataCrashGuard = true;
-    // core/cstv_stoprecord_fix.h: with tv_delay above 0, tv_stoprecord keeps every expanded CSTV delay
-    // frame in memory (about 2 GB at tv_delay 105). On: they are released as they are written. Off by
-    // default; CSTV viewers watching with a delay may lose the picture for up to tv_delay seconds
-    // after a stop.
-    bool CstvStopRecordFixEnabled = false;
     // Local file (path relative to addons/counterstrikesharp, or bare file name) -> feed file
     // ("<plugin>/<fileName>" under <site>/latest/), for files the updater cannot identify by
     // itself. An empty value turns the update off for that file.

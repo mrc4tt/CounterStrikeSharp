@@ -201,11 +201,6 @@ namespace CounterStrikeSharp.API.Core
 
         private void StartCore()
         {
-            // One line that says what is booting: API version, OS and runtime.
-            Logger.LogInformation("CounterStrikeSharp v{Version} starting ({Os}, {Runtime})", Api.GetVersion(),
-                System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.Windows) ? "Windows" : "Linux",
-                System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription);
-
             // Before any plugin loads, so their callbacks are attributed from the first one.
             CrashRecorder.Initialize();
 
@@ -214,6 +209,13 @@ namespace CounterStrikeSharp.API.Core
             InotifyDiagnostics.ApplyPollingFileWatcherDefault();
 
             _coreConfig.Load();
+
+            // The managed side's first line, after the config that says how console lines look
+            // (ConsoleLogFormat). The native core has already said which CounterStrikeSharp is
+            // starting; this adds what only the runtime knows.
+            Logger.LogInformation("Runtime: {Runtime} started, API v{Version}",
+                System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription, Api.GetReleaseVersion());
+
             _gameDataProvider.Load();
 
             // Resolve the core's native function signatures now (game thread, before any plugin) so the first
@@ -272,7 +274,7 @@ namespace CounterStrikeSharp.API.Core
         [RequiresPermissions("@css/generic")]
         private void OnCSSCommand(CCSPlayerController? caller, CommandInfo info)
         {
-            var versionString = $"v{Api.GetVersion()} ({Api.GetVersionString()})";
+            var versionString = $"v{Api.GetReleaseVersion()} ({Api.GetVersionString()})";
 
             info.ReplyToCommand(
                 "  CounterStrikeSharp is a custom-focused fork by Miksen\n" +
@@ -287,6 +289,9 @@ namespace CounterStrikeSharp.API.Core
             if (caller == null)
             {
                 info.ReplyToCommand($"  Owned native buffers: {OwnedNativeBlock.LiveCount}");
+
+                if (_commandManager is CommandManager commands)
+                    info.ReplyToCommand(CommandManager.FormatCoreCommands(commands.GetCoreCommands()));
             }
             return;
         }
@@ -690,7 +695,7 @@ namespace CounterStrikeSharp.API.Core
 
         private void RegisterPluginCommands()
         {
-            _commandManager.RegisterCommand(new("css", "Counter-StrikeSharp options.", OnCSSCommand)
+            _commandManager.RegisterCommand(new("css", "Print the CounterStrikeSharp version and, on the server console, its commands.", OnCSSCommand)
             {
                 ExecutableBy = CommandUsage.CLIENT_AND_SERVER,
             });

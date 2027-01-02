@@ -213,7 +213,7 @@ namespace CounterStrikeSharp.API.Modules.Admin
                     }
                 }
 
-                _logger.LogInformation("Loaded admin data with {Count} admins.", Admins.Count);
+                _logger.LogInformation("Admins: {Count} loaded", Admins.Count);
             }
             catch (Exception ex)
             {

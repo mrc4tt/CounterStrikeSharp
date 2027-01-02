@@ -38,7 +38,7 @@ internal static class Doctor
     {
         var lines = new List<string>
         {
-            $"info  CounterStrikeSharp v{Api.GetVersion()} ({Api.GetVersionString()}), .NET {Environment.Version}",
+            $"info  CounterStrikeSharp v{Api.GetReleaseVersion()} ({Api.GetVersionString()}), .NET {Environment.Version}",
         };
 
         lines.Add(DescribeMetamod(ConVar<string>.Find("metamod_version")?.Value));
@@ -64,6 +64,10 @@ internal static class Doctor
             : $"warn  plugins: {contexts.Count - notLoaded.Count} loaded, {notLoaded.Count} not (css_plugins list): "
               + string.Join(", ", notLoaded.Take(MaxRows).Select(DescribePlugin)));
 
+        lines.AddRange(FormatPluginApis(contexts
+            .Where(context => context.ApiCheck != null)
+            .Select(context => (Path.GetFileNameWithoutExtension(context.FilePath), context.ApiCheck!))));
+
         if (!OperatingSystem.IsLinux())
         {
             // No inotify, nothing to say.
@@ -81,6 +85,42 @@ internal static class Doctor
         }
 
         info.ReplyToCommand(string.Join('\n', lines));
+    }
+
+    /// <summary>
+    /// Which CounterStrikeSharp version each plugin was compiled against, oldest first, and what the plugins
+    /// use that this version does not have.
+    /// </summary>
+    internal static List<string> FormatPluginApis(IEnumerable<(string Name, PluginApiCheck.Result Api)> plugins)
+    {
+        const int Members = 5;
+        var lines = new List<string>();
+        var all = plugins.ToList();
+        if (all.Count == 0) return lines;
+
+        // 1.0.0.0 is a local build of the API without a version number.
+        var versions = all
+            .GroupBy(plugin => plugin.Api.BuiltAgainst is { } v && v != new Version(1, 0, 0, 0) ? v : new Version(0, 0))
+            .OrderBy(group => group.Key)
+            .Select(group => (group.Key.Major == 0 ? "unknown" : group.Key.ToString(3)) + ": " +
+                             string.Join(", ", group.Select(plugin => plugin.Name).Order(StringComparer.OrdinalIgnoreCase).Take(MaxRows)));
+        lines.Add("info  plugins were built against API " + string.Join("; ", versions));
+
+        var incomplete = all.Where(plugin => plugin.Api.Missing.Count > 0).ToList();
+        if (incomplete.Count == 0)
+        {
+            lines.Add("ok    every plugin finds all API members it uses");
+            return lines;
+        }
+
+        foreach (var (name, api) in incomplete.Take(MaxRows))
+        {
+            lines.Add($"warn  {name} uses {api.Missing.Count} API member{(api.Missing.Count == 1 ? "" : "s")} this version does not have, parts of it will fail: update the plugin");
+            lines.AddRange(api.Missing.Take(Members).Select(member => "        " + member));
+            if (api.Missing.Count > Members) lines.Add($"        and {api.Missing.Count - Members} more");
+        }
+
+        return lines;
     }
 
     private static string DescribePlugin(PluginContext context)

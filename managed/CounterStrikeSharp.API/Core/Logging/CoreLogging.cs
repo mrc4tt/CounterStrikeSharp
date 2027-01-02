@@ -76,6 +76,60 @@ public static class CoreLogging
             [ConsoleThemeStyle.LevelFatal] = "\x1b[97;41m",
         });
 
+    /// <summary>
+    /// Name of the pre-rendered head of a compact console line, set by
+    /// <see cref="SourceContextEnricher"/> and <see cref="PluginNameEnricher"/>: see
+    /// <see cref="FormatCompactHead"/>.
+    /// </summary>
+    public const string CompactHeadPropertyName = "ConsoleHead";
+
+    /// <summary>What a framework line is headed with in the compact console format.</summary>
+    public const string CompactCoreName = "CSS";
+
+    /// <summary>
+    /// The console line of the compact format: time, <see cref="FormatCompactHead"/>, message.
+    /// </summary>
+    public const string CompactConsoleTemplate =
+        "{Timestamp:HH:mm:ss.fff} {" + CompactHeadPropertyName + ":l} {Message:lj}{NewLine}{Exception}";
+
+    /// <summary>
+    /// Whether the console shows the compact format ("14:02:11.305 CSS | message",
+    /// "14:02:11.412 WRN MatchZy | message") or the classic one
+    /// ("14:02:11.305 [INF] (cssharp:Core)   message"). Set from the core config's
+    /// "ConsoleLogFormat"; both formats' sinks exist from the start and each event goes to the
+    /// one this selects, so css_core_reload switches without a restart. The log files are
+    /// the same in both.
+    /// </summary>
+    public static bool CompactConsole { get; private set; } = true;
+
+    /// <summary>"classic" selects the classic console format; anything else the compact one.</summary>
+    public static void SetConsoleFormat(string? format) => CompactConsole = ParseConsoleFormat(format);
+
+    /// <summary>True for the compact format. Pure — no side effects.</summary>
+    public static bool ParseConsoleFormat(string? format) =>
+        !string.Equals(format?.Trim(), "classic", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Head of a compact console line: who is speaking, and the level only when it is a warning
+    /// or worse, so those are the lines that stand out. "CSS |" in cyan for the framework,
+    /// the plugin's name in magenta for a plugin, "WRN MatchZy |" for a plugin's warning.
+    /// Nothing is padded: the "|" marks where the message starts whatever the name's length.
+    /// </summary>
+    public static string FormatCompactHead(LogEventLevel level, string name, string color)
+    {
+        var levelPart = level switch
+        {
+            LogEventLevel.Warning => "\x1b[33mWRN\x1b[0m ",
+            LogEventLevel.Error => "\x1b[91mERR\x1b[0m ",
+            LogEventLevel.Fatal => "\x1b[97;41mFTL\x1b[0m ",
+            LogEventLevel.Debug => "\x1b[90mDBG\x1b[0m ",
+            LogEventLevel.Verbose => "\x1b[90mVRB\x1b[0m ",
+            _ => "",
+        };
+
+        return levelPart + color + name + "\x1b[0m \x1b[90m|\x1b[0m";
+    }
+
     public static ILoggerFactory Factory { get; private set; } = null!;
     private static Logger? SerilogLogger { get; set; }
 
@@ -207,11 +261,23 @@ public static class CoreLogging
                 // storm is strictly better than dropping ticks; the file sinks are
                 // the durable record, and fatal_reporter.cpp writes crash breadcrumbs
                 // with a direct write(2) to stderr that does not go through Serilog.
-                .WriteTo.Async(a => a.Console(
-                    theme: ConsoleTheme,
-                    outputTemplate:
-                    "{Timestamp:HH:mm:ss.fff} [" + LevelToken + "] {SourceTag:l} {Message:lj}{NewLine}{Exception}"),
-                    bufferSize: 10000, blockWhenFull: false)
+                //
+                // Two console sinks, one per format (see CompactConsole): a template is fixed
+                // when its sink is built, and the format comes from the core config, which is
+                // read later and can be reloaded.
+                .WriteTo.Logger(classic => classic
+                    .Filter.ByIncludingOnly(_ => !CompactConsole)
+                    .WriteTo.Async(a => a.Console(
+                        theme: ConsoleTheme,
+                        outputTemplate:
+                        "{Timestamp:HH:mm:ss.fff} [" + LevelToken + "] {SourceTag:l} {Message:lj}{NewLine}{Exception}"),
+                        bufferSize: 10000, blockWhenFull: false))
+                .WriteTo.Logger(compact => compact
+                    .Filter.ByIncludingOnly(_ => CompactConsole)
+                    .WriteTo.Async(a => a.Console(
+                        theme: ConsoleTheme,
+                        outputTemplate: CompactConsoleTemplate),
+                        bufferSize: 10000, blockWhenFull: false))
                 // Framework lines go to disk through the shared combined logger above, so
                 // core and plugin output land in one file in the order they happened.
                 .WriteTo.Logger(aggregate)

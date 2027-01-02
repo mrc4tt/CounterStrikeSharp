@@ -512,6 +512,8 @@ void* GetConcreteEntityListPointer(ScriptContext& script_context)
     return &globals::entitySystem->m_EntityList;
 }
 
+bool IsEntitySystemInitialized(ScriptContext& script_context) { return globals::entitySystem != nullptr; }
+
 unsigned long GetPlayerAuthorizedSteamID(ScriptContext& script_context)
 {
     auto iSlot = script_context.GetArgument<int>(0);
@@ -623,6 +625,7 @@ REGISTER_NATIVES(entities, {
     ScriptEngine::RegisterNativeHandler("GET_ENTITY_POINTER_FROM_REF", GetEntityPointerFromRef);
     ScriptEngine::RegisterNativeHandler("GET_REF_FROM_ENTITY_POINTER", GetRefFromEntityPointer);
     ScriptEngine::RegisterNativeHandler("GET_CONCRETE_ENTITY_LIST_POINTER", GetConcreteEntityListPointer);
+    ScriptEngine::RegisterNativeHandler("IS_ENTITY_SYSTEM_INITIALIZED", IsEntitySystemInitialized);
     ScriptEngine::RegisterNativeHandler("IS_REF_VALID_ENTITY", IsRefValidEntity);
     ScriptEngine::RegisterNativeHandler("PRINT_TO_CONSOLE", PrintToConsole);
     ScriptEngine::RegisterNativeHandler("GET_FIRST_ACTIVE_ENTITY", GetFirstActiveEntity);

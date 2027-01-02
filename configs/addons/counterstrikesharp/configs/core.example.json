@@ -13,13 +13,13 @@
     "AutoUpdateURL": "https://sig.miksen.me/latest/CounterStrikeSharp/gamedata.json",
     "PluginGamedataAutoUpdate": true,
     "GamedataCrashGuard": true,
-    "CstvStopRecordFixEnabled": false,
     "PluginGamedataFeeds": {},
     "GamedataReportEnabled": false,
     "GamedataReportURL": "https://sig-api.miksen.me/api/report",
     "GamedataUploadEnabled": false,
     "MaximumFrameTasksExecutedPerTick": 1024,
     "LogVerbosity": "information",
+    "ConsoleLogFormat": "compact",
     "PluginLogFiles": false,
     "PersistPlayerLanguage": true
 }

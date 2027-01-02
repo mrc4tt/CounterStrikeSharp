@@ -48,6 +48,9 @@ namespace CounterStrikeSharp.API.Core
         [JsonPropertyName("LogVerbosity")]
         public string LogVerbosity { get; set; } = "information";
 
+        [JsonPropertyName("ConsoleLogFormat")]
+        public string ConsoleLogFormat { get; set; } = "compact";
+
         [JsonPropertyName("PluginLogFiles")]
         public bool PluginLogFiles { get; set; } = false;
 
@@ -85,9 +88,10 @@ namespace CounterStrikeSharp.API.Core
         [JsonPropertyName("GamedataCrashGuard")]
         public bool GamedataCrashGuard { get; set; } = true;
 
-        // Read by native only (core/cstv_stoprecord_fix.h).
+        // Retired: the fix is always on (core/cstv_stoprecord_fix.h). Declared only so a core.json
+        // written from an older example, which has it as false, is not reported as having a typo.
         [JsonPropertyName("CstvStopRecordFixEnabled")]
-        public bool CstvStopRecordFixEnabled { get; set; } = false;
+        public System.Text.Json.JsonElement RetiredCstvStopRecordFixEnabled { get; set; }
 
         [JsonPropertyName("PluginGamedataFeeds")]
         public System.Collections.Generic.Dictionary<string, string?>? PluginGamedataFeeds { get; set; }
@@ -141,6 +145,14 @@ namespace CounterStrikeSharp.API.Core
         /// Lower to "debug" to see the per-step boot/init lines hidden at the default level.
         /// </summary>
         public static string LogVerbosity => _coreConfig.LogVerbosity;
+
+        /// <summary>
+        /// How framework and plugin log lines look on the server console: "compact"
+        /// ("14:02:11.305 CSS | message", the level shown only for warnings and errors) or
+        /// "classic" ("14:02:11.305 [INF] (cssharp:Core)   message"), for a panel or script that
+        /// reads the classic lines. The log files are the same in both.
+        /// </summary>
+        public static string ConsoleLogFormat => _coreConfig.ConsoleLogFormat;
 
         /// <summary>
         /// Also write each plugin's output to its own logs/log-&lt;Plugin&gt;-&lt;date&gt;.txt.
@@ -306,6 +318,7 @@ namespace CounterStrikeSharp.API.Core
             // Apply configured verbosity to the live Serilog level switch. Hot-reloadable
             // via css_core_reload — lowering to "debug" surfaces the demoted boot lines.
             CoreLogging.SetVerbosity(LogVerbosity);
+            CoreLogging.SetConsoleFormat(ConsoleLogFormat);
 
             _logger.LogDebug("Successfully loaded core configuration");
         }

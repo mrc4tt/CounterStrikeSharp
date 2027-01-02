@@ -71,6 +71,11 @@ std::chrono::steady_clock::time_point g_updateDeadline;
 // it in the same Load().
 status::StartRecord g_startRecord;
 
+// The core gamedata.json was found current at this start, and for which game build (empty when
+// the feed has no manifest). For the one "Gamedata:" console line WriteGamedataStatus prints.
+bool g_upToDate = false;
+std::string g_upToDateBuild;
+
 // Seconds left of the update budget, or 0 when it is spent.
 long RemainingBudgetSeconds(const std::chrono::steady_clock::time_point* deadline = nullptr)
 {
@@ -814,7 +819,8 @@ bool GameVersionMatches(
     auto found = ManifestForServer(url.substr(0, pos), serverTag, reason);
     if (!found) return false;
 
-    CSSHARP_CORE_INFO("Published gamedata is for game build {}, matching this server", found->published);
+    // Debug: "Gamedata: up to date for game build N" (or the update's own line) carries the build.
+    CSSHARP_CORE_DEBUG("Published gamedata is for game build {}, matching this server", found->published);
     feedUrl = url.substr(0, pos) + "/" + found->directory + "/" + url.substr(pos + sizeof("/latest/") - 1);
     matchedTag = serverTag;
     manifestOut = std::move(found->manifest);
@@ -1204,13 +1210,15 @@ bool TryUpdateGameConfig()
         CSSHARP_CORE_WARN("AutoUpdateURL '{}' is upstream's gamedata, which does not match this build; using {} instead. "
                           "Set AutoUpdateURL in configs/core.json to silence this",
                           globals::coreConfig->ReplacedAutoUpdateURL, configuredUrl);
-    CSSHARP_CORE_INFO("AutoUpdate enabled, checking for gamedata updates from {}", configuredUrl);
+    CSSHARP_CORE_DEBUG("AutoUpdate enabled, checking for gamedata updates from {}", configuredUrl);
 
     g_updateDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(kTotalTimeoutSeconds);
 
     auto& core = g_startRecord.core;
     core = {};
     core.feed = configuredUrl;
+    g_upToDate = false;
+    g_upToDateBuild.clear();
     auto outcome = [&](const char* result, std::string detail) {
         core.result = result;
         core.detail = std::move(detail);
@@ -1262,7 +1270,7 @@ bool TryUpdateGameConfig()
         core.binariesDetail = binaries.detail;
     }
     if (binaries.verdict == gamedata_binaries::Verdict::Match)
-        CSSHARP_CORE_INFO("This server's game binaries are ones the published gamedata is for ({} set)", binaries.detail);
+        CSSHARP_CORE_DEBUG("This server's game binaries are ones the published gamedata is for ({} set)", binaries.detail);
     else if (!binariesVouched)
         CSSHARP_CORE_WARN("This server's game binaries are not among the ones the published gamedata for build {} is for ({}). "
                           "The game was shipped more than once under this version: update the server, or wait for the feed to "
@@ -1294,7 +1302,10 @@ bool TryUpdateGameConfig()
 
     if (res.status == 304)
     {
-        CSSHARP_CORE_INFO("Gamedata is up to date, ETag: {}", localETag);
+        // Said on the one "Gamedata:" line of a start (WriteGamedataStatus), not on its own.
+        g_upToDate = true;
+        g_upToDateBuild = matchedTag;
+        CSSHARP_CORE_DEBUG("Gamedata is up to date, ETag: {}", localETag);
         RecordGamedataBuild(matchedTag, gamedataPath, binariesVouched, comparedBinaries);
         outcome("up-to-date", "ETag " + localETag);
         return true;
@@ -1309,7 +1320,10 @@ bool TryUpdateGameConfig()
 
     if (!res.etag.empty() && res.etag == localETag)
     {
-        CSSHARP_CORE_INFO("Gamedata is up to date, ETag: {}", localETag);
+        // Said on the one "Gamedata:" line of a start (WriteGamedataStatus), not on its own.
+        g_upToDate = true;
+        g_upToDateBuild = matchedTag;
+        CSSHARP_CORE_DEBUG("Gamedata is up to date, ETag: {}", localETag);
         RecordGamedataBuild(matchedTag, gamedataPath, binariesVouched, comparedBinaries);
         outcome("up-to-date", "ETag " + localETag);
         return true;
@@ -2684,6 +2698,9 @@ void WriteGamedataStatus()
     // Pattern and slot both resolve, to different functions: one of them is wrong (or one is a thunk).
     auto vtableMismatch = nlohmann::json::array();
     int checked = 0;
+    // Every entry of every file, as the managed side counts them (GameDataProvider): the ones
+    // without a signature for this platform are the offsets.
+    int entries = 0;
 
     const auto coreFile = root / "gamedata" / "gamedata.json";
 
@@ -2704,6 +2721,7 @@ void WriteGamedataStatus()
 
         for (const auto& [name, entry] : json.items())
         {
+            if (entry.is_object()) ++entries;
             if (!entry.is_object() || !entry.contains("signatures") || !entry["signatures"].is_object()) continue;
 
             const auto& signatures = entry["signatures"];
@@ -2761,9 +2779,34 @@ void WriteGamedataStatus()
 
     // "signatures", not "entries": offset-only entries are not scanned here, so this count is
     // the signature half of the managed "Gamedata: N entries ...: S signatures, O offsets" line.
-    if (missing.empty()) CSSHARP_CORE_INFO("Gamedata: all {} signatures resolve ({} file(s))", checked, files.size());
-    else
-        CSSHARP_CORE_WARN("Gamedata status: {} of {} signatures don't resolve (logs/gamedata-status.json)", missing.size(), checked);
+    //
+    // The one "Gamedata:" line of a start: whether it is current, how much there is and how much
+    // of it works.
+    std::string current;
+    if (g_upToDate) current = g_upToDateBuild.empty() ? "up to date, " : "up to date for game build " + g_upToDateBuild + ", ";
+
+    const int resolved = checked - static_cast<int>(missing.size());
+    CSSHARP_CORE_INFO("Gamedata: {}{} entries in {} file(s), {} of {} signatures resolved, {} offsets", current, entries, files.size(),
+                      resolved, checked, entries - checked);
+
+    if (!missing.empty())
+    {
+        // Each one by name and file, here on the console: the count alone sent the reader to
+        // logs/gamedata-status.json to find out which function a plugin was about to miss.
+        size_t nameWidth = sizeof("Signature") - 1;
+        for (const auto& row : missing)
+            nameWidth = std::max(nameWidth, row.value("name", std::string()).size());
+
+        std::string report = fmt::format("Gamedata: {} of {} signatures are not found in this server's game binaries\n\n", missing.size(), checked);
+        report += fmt::format("   {:<{}}  {}\n", "Signature", nameWidth, "File");
+        for (const auto& row : missing)
+            report += fmt::format("   {:<{}}  {}\n", row.value("name", std::string()), nameWidth, row.value("file", std::string()));
+        report += "\n   Affected: whatever uses these functions; a plugin calling one fails when it does."
+                  "\n   What to do: the gamedata is older or newer than this game build. gamedata.json updates itself when"
+                  "\n               AutoUpdateEnabled is on; for another file, update the plugin that ships it."
+                  "\n               Details: logs/gamedata-status.json";
+        CSSHARP_CORE_WARN("{}", report);
+    }
 
     if (!viaVtable.empty())
         CSSHARP_CORE_WARN("Gamedata status: {} signature(s) only resolve through their vtable slot (logs/gamedata-status.json)",

@@ -162,6 +162,32 @@ namespace CounterStrikeSharp.API
 
         public static IEnumerable<T> FindAllEntitiesByDesignerName<T>(string designerName) where T : CEntityInstance
         {
+            // FindAllEntitiesByDesignerName<CCSGameRulesProxy>("cs_gamerules").First().GameRules is how
+            // plugins written before GetGameRules() fetch the game rules, per tick or per event, and each
+            // call walked the whole entity list (swiftly-solution/profiler's "Get Game Rules" row: 6 us).
+            // Exactly that name is answered from the proxy GetGameRulesProxy() caches: one handle check
+            // and a new wrapper, as the walk would build. cs_gamerules is the only entity class whose
+            // designer name contains "cs_gamerules", so the walk would yield this one entity too; any
+            // other name, a substring included, still walks. With no proxy (no map, or no entity system
+            // yet) the walk below runs and reports that as before.
+            if (designerName == GameRulesDesignerName)
+            {
+                var pointer = GetGameRulesProxyPointer();
+                if (pointer != IntPtr.Zero)
+                {
+                    yield return FastNew.CreateInstance<T, IntPtr>(pointer);
+                    yield break;
+                }
+            }
+
+            foreach (var entity in WalkEntitiesByDesignerName<T>(designerName))
+                yield return entity;
+        }
+
+        private const string GameRulesDesignerName = "cs_gamerules";
+
+        private static IEnumerable<T> WalkEntitiesByDesignerName<T>(string designerName) where T : CEntityInstance
+        {
             // Walks the identity list on raw pointers and matches the designer name as UTF-8 bytes. Before, each
             // entity got a CEntityIdentity wrapper, and its designer name was decoded into a new string twice
             // (null check + Contains), byte by byte: hundreds of allocations per call on a full server.
@@ -250,7 +276,8 @@ namespace CounterStrikeSharp.API
             CCSGameRulesProxy? proxy;
             try
             {
-                proxy = FindAllEntitiesByDesignerName<CCSGameRulesProxy>("cs_gamerules").FirstOrDefault();
+                // The walk itself: FindAllEntitiesByDesignerName answers this name from the cache filled here.
+                proxy = WalkEntitiesByDesignerName<CCSGameRulesProxy>(GameRulesDesignerName).FirstOrDefault();
             }
             catch (NativeException)
             {
@@ -263,6 +290,20 @@ namespace CounterStrikeSharp.API
             s_gameRulesProxyHandle = proxy?.EntityHandle.Raw ?? 0xFFFFFFFF;
             s_gameRules = null;
             return proxy;
+        }
+
+        // The cached proxy's entity pointer, or Zero when there is no proxy. Looks the proxy up
+        // (one walk) when nothing valid is cached.
+        private static IntPtr GetGameRulesProxyPointer()
+        {
+            if (s_gameRulesProxy != null)
+            {
+                var pointer = EntitySystem.GetEntityPointerByRawHandle(s_gameRulesProxyHandle);
+                if (pointer != IntPtr.Zero)
+                    return pointer;
+            }
+
+            return GetGameRulesProxy() != null ? EntitySystem.GetEntityPointerByRawHandle(s_gameRulesProxyHandle) : IntPtr.Zero;
         }
 
         /// <summary>

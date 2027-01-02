@@ -22,6 +22,11 @@ class Log
     // spellings (verbose/trace, debug, information/info, warning/warn, error,
     // critical/fatal, off). Unknown values fall back to info.
     static void SetLevelFromString(const std::string& level);
+    // How console lines look, from the core config's "ConsoleLogFormat": "classic" keeps
+    // "18:16:06.040 [INF] (cssharp:native)   message", anything else is the compact
+    // "18:16:06.040 CSS | message" (the level shown only from warning up). Mirrors
+    // CoreLogging.SetConsoleFormat on the managed side; the log file is the same in both.
+    static void SetConsoleFormat(const std::string& format);
 
     static std::shared_ptr<spdlog::logger>& GetCoreLogger() { return m_core_logger; }
 

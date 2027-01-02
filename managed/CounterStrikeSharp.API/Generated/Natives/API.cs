@@ -297,7 +297,7 @@ namespace CounterStrikeSharp.API.Core
 			_ctx.SetIdentifier(0x935B2E9F);
 			_ctx.Invoke();
 			_ctx.CheckErrors();
-			return (T)_ctx.GetResult(typeof(T));
+			return _ctx.GetResultArg<T>();
 		}
 
         public static string GetConvarValueAsString(ushort convar){
@@ -308,15 +308,6 @@ namespace CounterStrikeSharp.API.Core
 			_ctx.Invoke();
 			_ctx.CheckErrors();
 			return _ctx.GetResultString();
-		}
-
-        public static IntPtr GetFastNativeTable(){
-			var _ctx = ScriptContext.GlobalScriptContext;
-			_ctx.Reset();
-			_ctx.SetIdentifier(0x78348693);
-			_ctx.Invoke();
-			_ctx.CheckErrors();
-			return _ctx.GetResultPrimitive<IntPtr>();
 		}
 
         public static IntPtr GetConvarValueAddress(ushort convar){
@@ -370,7 +361,7 @@ namespace CounterStrikeSharp.API.Core
 			_ctx.SetIdentifier(0x94C3B4E6);
 			_ctx.Invoke();
 			_ctx.CheckErrors();
-			return (T)_ctx.GetResult(typeof(T));
+			return _ctx.GetResultArg<T>();
 		}
 
         public static void SetConvarBound<T>(ushort convar, bool minimum, short type, T value){
@@ -413,81 +404,75 @@ namespace CounterStrikeSharp.API.Core
 		}
 
         public static void SetHasClass(IntPtr customhud, string panelid, string classname, bool hasclass){
-			lock (ScriptContext.GlobalScriptContext.Lock) {
-			ScriptContext.GlobalScriptContext.Reset();
-			ScriptContext.GlobalScriptContext.PushPrimitive(customhud);
-			ScriptContext.GlobalScriptContext.PushString(panelid);
-			ScriptContext.GlobalScriptContext.PushString(classname);
-			ScriptContext.GlobalScriptContext.PushPrimitive(hasclass);
-			ScriptContext.GlobalScriptContext.SetIdentifier(0x22C79F53);
-			ScriptContext.GlobalScriptContext.Invoke();
-			ScriptContext.GlobalScriptContext.CheckErrors();
-			}
+			var _ctx = ScriptContext.GlobalScriptContext;
+			_ctx.Reset();
+			_ctx.PushPrimitive(customhud);
+			_ctx.PushString(panelid);
+			_ctx.PushString(classname);
+			_ctx.PushPrimitive(hasclass);
+			_ctx.SetIdentifier(0x22C79F53);
+			_ctx.Invoke();
+			_ctx.CheckErrors();
 		}
 
         public static void SetHasClassForPlayer(IntPtr customhud, IntPtr controller, string panelid, string classname, bool hasclass){
-			lock (ScriptContext.GlobalScriptContext.Lock) {
-			ScriptContext.GlobalScriptContext.Reset();
-			ScriptContext.GlobalScriptContext.PushPrimitive(customhud);
-			ScriptContext.GlobalScriptContext.PushPrimitive(controller);
-			ScriptContext.GlobalScriptContext.PushString(panelid);
-			ScriptContext.GlobalScriptContext.PushString(classname);
-			ScriptContext.GlobalScriptContext.PushPrimitive(hasclass);
-			ScriptContext.GlobalScriptContext.SetIdentifier(0x4093B77B);
-			ScriptContext.GlobalScriptContext.Invoke();
-			ScriptContext.GlobalScriptContext.CheckErrors();
-			}
+			var _ctx = ScriptContext.GlobalScriptContext;
+			_ctx.Reset();
+			_ctx.PushPrimitive(customhud);
+			_ctx.PushPrimitive(controller);
+			_ctx.PushString(panelid);
+			_ctx.PushString(classname);
+			_ctx.PushPrimitive(hasclass);
+			_ctx.SetIdentifier(0x4093B77B);
+			_ctx.Invoke();
+			_ctx.CheckErrors();
 		}
 
         public static void SetDialogVariableString(IntPtr customhud, string panelid, string variablename, string value){
-			lock (ScriptContext.GlobalScriptContext.Lock) {
-			ScriptContext.GlobalScriptContext.Reset();
-			ScriptContext.GlobalScriptContext.PushPrimitive(customhud);
-			ScriptContext.GlobalScriptContext.PushString(panelid);
-			ScriptContext.GlobalScriptContext.PushString(variablename);
-			ScriptContext.GlobalScriptContext.PushString(value);
-			ScriptContext.GlobalScriptContext.SetIdentifier(0xB8DAC643);
-			ScriptContext.GlobalScriptContext.Invoke();
-			ScriptContext.GlobalScriptContext.CheckErrors();
-			}
+			var _ctx = ScriptContext.GlobalScriptContext;
+			_ctx.Reset();
+			_ctx.PushPrimitive(customhud);
+			_ctx.PushString(panelid);
+			_ctx.PushString(variablename);
+			_ctx.PushString(value);
+			_ctx.SetIdentifier(0xB8DAC643);
+			_ctx.Invoke();
+			_ctx.CheckErrors();
 		}
 
         public static void SetDialogVariableStringForPlayer(IntPtr customhud, IntPtr controller, string panelid, string variablename, string value){
-			lock (ScriptContext.GlobalScriptContext.Lock) {
-			ScriptContext.GlobalScriptContext.Reset();
-			ScriptContext.GlobalScriptContext.PushPrimitive(customhud);
-			ScriptContext.GlobalScriptContext.PushPrimitive(controller);
-			ScriptContext.GlobalScriptContext.PushString(panelid);
-			ScriptContext.GlobalScriptContext.PushString(variablename);
-			ScriptContext.GlobalScriptContext.PushString(value);
-			ScriptContext.GlobalScriptContext.SetIdentifier(0x80C9C06B);
-			ScriptContext.GlobalScriptContext.Invoke();
-			ScriptContext.GlobalScriptContext.CheckErrors();
-			}
+			var _ctx = ScriptContext.GlobalScriptContext;
+			_ctx.Reset();
+			_ctx.PushPrimitive(customhud);
+			_ctx.PushPrimitive(controller);
+			_ctx.PushString(panelid);
+			_ctx.PushString(variablename);
+			_ctx.PushString(value);
+			_ctx.SetIdentifier(0x80C9C06B);
+			_ctx.Invoke();
+			_ctx.CheckErrors();
 		}
 
         public static void SetInputCaptureEnabled(IntPtr customhud, IntPtr controller, bool enable){
-			lock (ScriptContext.GlobalScriptContext.Lock) {
-			ScriptContext.GlobalScriptContext.Reset();
-			ScriptContext.GlobalScriptContext.PushPrimitive(customhud);
-			ScriptContext.GlobalScriptContext.PushPrimitive(controller);
-			ScriptContext.GlobalScriptContext.PushPrimitive(enable);
-			ScriptContext.GlobalScriptContext.SetIdentifier(0xAE78294F);
-			ScriptContext.GlobalScriptContext.Invoke();
-			ScriptContext.GlobalScriptContext.CheckErrors();
-			}
+			var _ctx = ScriptContext.GlobalScriptContext;
+			_ctx.Reset();
+			_ctx.PushPrimitive(customhud);
+			_ctx.PushPrimitive(controller);
+			_ctx.PushPrimitive(enable);
+			_ctx.SetIdentifier(0xAE78294F);
+			_ctx.Invoke();
+			_ctx.CheckErrors();
 		}
 
         public static bool IsInputCaptureEnabled(IntPtr customhud, IntPtr controller){
-			lock (ScriptContext.GlobalScriptContext.Lock) {
-			ScriptContext.GlobalScriptContext.Reset();
-			ScriptContext.GlobalScriptContext.PushPrimitive(customhud);
-			ScriptContext.GlobalScriptContext.PushPrimitive(controller);
-			ScriptContext.GlobalScriptContext.SetIdentifier(0xB67A4877);
-			ScriptContext.GlobalScriptContext.Invoke();
-			ScriptContext.GlobalScriptContext.CheckErrors();
-			return ScriptContext.GlobalScriptContext.GetResultPrimitive<bool>();
-			}
+			var _ctx = ScriptContext.GlobalScriptContext;
+			_ctx.Reset();
+			_ctx.PushPrimitive(customhud);
+			_ctx.PushPrimitive(controller);
+			_ctx.SetIdentifier(0xB67A4877);
+			_ctx.Invoke();
+			_ctx.CheckErrors();
+			return _ctx.GetResultPrimitive<bool>();
 		}
 
         public static string GetStringFromSymbolLarge(IntPtr pointer){
@@ -956,7 +941,7 @@ namespace CounterStrikeSharp.API.Core
 			_ctx.SetIdentifier(0x748F302F);
 			_ctx.Invoke();
 			_ctx.CheckErrors();
-		        return _ctx.GetResult<T>();
+			return _ctx.GetResultArg<T>();
 		}
 
         public static bool FindCommandLineParam(string param){
@@ -966,7 +951,7 @@ namespace CounterStrikeSharp.API.Core
 			_ctx.SetIdentifier(0x292DA159);
 			_ctx.Invoke();
 			_ctx.CheckErrors();
-                        return _ctx.GetResultPrimitive<bool>();
+			return _ctx.GetResultPrimitive<bool>();
 		}
 
         public static string GetCommandLineParam(string param, string defaultvalue){
@@ -977,7 +962,7 @@ namespace CounterStrikeSharp.API.Core
 			_ctx.SetIdentifier(0xD0F293AA);
 			_ctx.Invoke();
 			_ctx.CheckErrors();
-                        return _ctx.GetResultString();
+			return _ctx.GetResultString();
 		}
 
         public static string GetCommandLineString(){
@@ -986,7 +971,7 @@ namespace CounterStrikeSharp.API.Core
 			_ctx.SetIdentifier(0xF0980C30);
 			_ctx.Invoke();
 			_ctx.CheckErrors();
-                        return _ctx.GetResultString();
+			return _ctx.GetResultString();
 		}
 
         public static void PrintToServerConsole(string msg){
@@ -1001,10 +986,10 @@ namespace CounterStrikeSharp.API.Core
         // Records the suspect plugin natively so the SIGABRT fatal handler can name it
         // as the last console line if a garbage-collected-delegate FailFast terminates
         // the process. Identifier = hash_string("SET_FATAL_SUSPECT_PLUGIN").
-        public static void SetFatalSuspectPlugin(string pluginName){
+        public static void SetFatalSuspectPlugin(string pluginname){
 			var _ctx = ScriptContext.GlobalScriptContext;
 			_ctx.Reset();
-			_ctx.PushString(pluginName);
+			_ctx.PushString(pluginname);
 			_ctx.SetIdentifier(0x6C433298);
 			_ctx.Invoke();
 			_ctx.CheckErrors();
@@ -1098,6 +1083,15 @@ namespace CounterStrikeSharp.API.Core
 			_ctx.Invoke();
 			_ctx.CheckErrors();
 			return _ctx.GetResultPrimitive<IntPtr>();
+		}
+
+        public static bool IsEntitySystemInitialized(){
+			var _ctx = ScriptContext.GlobalScriptContext;
+			_ctx.Reset();
+			_ctx.SetIdentifier(0x869D52F2);
+			_ctx.Invoke();
+			_ctx.CheckErrors();
+			return _ctx.GetResultPrimitive<bool>();
 		}
 
         public static bool IsRefValidEntity(uint entityref){
@@ -1253,7 +1247,7 @@ namespace CounterStrikeSharp.API.Core
 			_ctx.SetIdentifier(0xA9A569AC);
 			_ctx.Invoke();
 			_ctx.CheckErrors();
-			return (T)_ctx.GetResult(typeof(T));
+			return _ctx.GetResultArg<T>();
 		}
 
         public static void EntityKeyValuesSetValue(IntPtr keyvalues, string key, uint type, object[] arguments){
@@ -1530,6 +1524,15 @@ namespace CounterStrikeSharp.API.Core
 			_ctx.CheckErrors();
 		}
 
+        public static IntPtr GetFastNativeTable(){
+			var _ctx = ScriptContext.GlobalScriptContext;
+			_ctx.Reset();
+			_ctx.SetIdentifier(0x78348693);
+			_ctx.Invoke();
+			_ctx.CheckErrors();
+			return _ctx.GetResultPrimitive<IntPtr>();
+		}
+
         public static IntPtr CreateVirtualFunction(IntPtr pointer, int vtableoffset, int numarguments, int returntype, object[] arguments){
 			var _ctx = ScriptContext.GlobalScriptContext;
 			_ctx.Reset();
@@ -1634,7 +1637,7 @@ namespace CounterStrikeSharp.API.Core
 			_ctx.SetIdentifier(0x376A0359);
 			_ctx.Invoke();
 			_ctx.CheckErrors();
-			return (T)_ctx.GetResult(typeof(T));
+			return _ctx.GetResultArg<T>();
 		}
 
         public static IntPtr FindSignature(string modulepath, string signature){
@@ -1754,7 +1757,7 @@ namespace CounterStrikeSharp.API.Core
 			_ctx.PushPrimitive(filter);
 			_ctx.PushPrimitive(ray);
 			_ctx.PushPrimitive(outresult);
-			_ctx.SetIdentifier(0x0FC0A656);
+			_ctx.SetIdentifier(0xFC0A656);
 			_ctx.Invoke();
 			_ctx.CheckErrors();
 		}
@@ -1834,7 +1837,7 @@ namespace CounterStrikeSharp.API.Core
 			_ctx.SetIdentifier(0xD01E4EB5);
 			_ctx.Invoke();
 			_ctx.CheckErrors();
-			return (T)_ctx.GetResult(typeof(T));
+			return _ctx.GetResultArg<T>();
 		}
 
         public static void SetSchemaValueByName<T>(IntPtr instance, int returntype, string classname, string propname, T value){
@@ -1885,23 +1888,21 @@ namespace CounterStrikeSharp.API.Core
 		}
 
         public static IntPtr GetEconItemSystem(){
-			lock (ScriptContext.GlobalScriptContext.Lock) {
-			ScriptContext.GlobalScriptContext.Reset();
-			ScriptContext.GlobalScriptContext.SetIdentifier(0x981E9B5B);
-			ScriptContext.GlobalScriptContext.Invoke();
-			ScriptContext.GlobalScriptContext.CheckErrors();
-			return ScriptContext.GlobalScriptContext.GetResultPrimitive<IntPtr>();
-			}
+			var _ctx = ScriptContext.GlobalScriptContext;
+			_ctx.Reset();
+			_ctx.SetIdentifier(0x981E9B5B);
+			_ctx.Invoke();
+			_ctx.CheckErrors();
+			return _ctx.GetResultPrimitive<IntPtr>();
 		}
 
         public static bool IsServerPaused(){
-			lock (ScriptContext.GlobalScriptContext.Lock) {
-			ScriptContext.GlobalScriptContext.Reset();
-			ScriptContext.GlobalScriptContext.SetIdentifier(0xB216AAAC);
-			ScriptContext.GlobalScriptContext.Invoke();
-			ScriptContext.GlobalScriptContext.CheckErrors();
-			return ScriptContext.GlobalScriptContext.GetResultPrimitive<bool>();
-			}
+			var _ctx = ScriptContext.GlobalScriptContext;
+			_ctx.Reset();
+			_ctx.SetIdentifier(0xB216AAAC);
+			_ctx.Invoke();
+			_ctx.CheckErrors();
+			return _ctx.GetResultPrimitive<bool>();
 		}
 
         public static IntPtr CreateTimer(float interval, InputArgument callback, int flags){

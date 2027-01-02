@@ -57,7 +57,7 @@ namespace CounterStrikeSharp.API.Modules.Admin
                     }
                 }
 
-                _logger.LogInformation("Loaded {Count} admin groups.", Groups.Count);
+                _logger.LogInformation("Admins: {Count} group(s) loaded", Groups.Count);
             }
             catch (Exception ex)
             {

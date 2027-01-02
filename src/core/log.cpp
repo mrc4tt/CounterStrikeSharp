@@ -3,6 +3,7 @@
 #include <cctype>
 #include <chrono>
 #include <filesystem>
+#include <string_view>
 
 #include <spdlog/async.h>
 #include <spdlog/pattern_formatter.h>
@@ -29,12 +30,53 @@ class Level3Flag : public spdlog::custom_flag_formatter
     std::unique_ptr<custom_flag_formatter> clone() const override { return std::make_unique<Level3Flag>(); }
 };
 
+// Head of a compact console line: nothing for an info line, the coloured level for the rest,
+// so warnings and errors are the lines that stand out (CoreLogging.FormatCompactHead).
+class CompactLevelFlag : public spdlog::custom_flag_formatter
+{
+  public:
+    void format(const spdlog::details::log_msg& msg, const std::tm&, spdlog::memory_buf_t& dest) override
+    {
+        std::string_view text;
+        switch (msg.level)
+        {
+            case spdlog::level::trace:
+                text = "\x1b[90mVRB\x1b[0m ";
+                break;
+            case spdlog::level::debug:
+                text = "\x1b[90mDBG\x1b[0m ";
+                break;
+            case spdlog::level::warn:
+                text = "\x1b[33mWRN\x1b[0m ";
+                break;
+            case spdlog::level::err:
+                text = "\x1b[91mERR\x1b[0m ";
+                break;
+            case spdlog::level::critical:
+                text = "\x1b[97;41mFTL\x1b[0m ";
+                break;
+            default:
+                break;
+        }
+        dest.append(text.data(), text.data() + text.size());
+    }
+    std::unique_ptr<custom_flag_formatter> clone() const override { return std::make_unique<CompactLevelFlag>(); }
+};
+
 std::unique_ptr<spdlog::formatter> MakeFormatter(const std::string& pattern)
 {
     auto formatter = std::make_unique<spdlog::pattern_formatter>();
-    formatter->add_flag<Level3Flag>('*').set_pattern(pattern);
+    formatter->add_flag<Level3Flag>('*').add_flag<CompactLevelFlag>('!').set_pattern(pattern);
     return formatter;
 }
+
+// Mirrors the managed console template (CoreLogging.cs): time, colored level, cyan source
+// tag padded to CoreLogging.SourceTagWidth (26), message.
+constexpr const char* kClassicConsolePattern = "%H:%M:%S.%e [%^%*%$] \x1b[36m(cssharp:native)          \x1b[0m %v";
+// Mirrors CoreLogging.CompactConsoleTemplate: time, level from warning up, "CSS |", message.
+constexpr const char* kCompactConsolePattern = "%H:%M:%S.%e %!\x1b[36mCSS\x1b[0m \x1b[90m|\x1b[0m %v";
+
+std::shared_ptr<spdlog::sinks::sink> s_console_sink;
 } // namespace
 
 void Log::Init()
@@ -56,9 +98,9 @@ void Log::Init()
 #else
     color_sink->set_color(spdlog::level::trace, color_sink->yellow);
 #endif
-    // Mirrors the managed console template (CoreLogging.cs): time, colored level, cyan source
-    // tag padded to CoreLogging.SourceTagWidth (26), message.
-    color_sink->set_formatter(MakeFormatter("%H:%M:%S.%e [%^%*%$] \x1b[36m(cssharp:native)          \x1b[0m %v"));
+    // Compact until the core config says otherwise (SetConsoleFormat), as on the managed side.
+    color_sink->set_formatter(MakeFormatter(kCompactConsolePattern));
+    s_console_sink = color_sink;
 
     // Async logging so disk/console IO never runs on the caller (game) thread.
     // A synchronous logger with flush_on(info) wrote+fsync'd on whatever thread
@@ -146,6 +188,17 @@ void Log::SetLevelFromString(const std::string& level)
     m_core_logger->flush_on(parsed < spdlog::level::warn ? spdlog::level::warn : parsed);
 }
 
+void Log::SetConsoleFormat(const std::string& format)
+{
+    if (!s_console_sink) return;
+
+    std::string f;
+    for (char c : format)
+        if (!std::isspace((unsigned char)c)) f.push_back((char)std::tolower((unsigned char)c));
+
+    s_console_sink->set_formatter(MakeFormatter(f == "classic" ? kClassicConsolePattern : kCompactConsolePattern));
+}
+
 void Log::Close()
 {
     // Flush the async queue and join the worker thread BEFORE dropping the
@@ -155,5 +208,6 @@ void Log::Close()
     if (m_core_logger) m_core_logger->flush();
     spdlog::shutdown();
     m_core_logger = nullptr;
+    s_console_sink = nullptr;
 }
 } // namespace counterstrikesharp

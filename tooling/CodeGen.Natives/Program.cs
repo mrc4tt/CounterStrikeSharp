@@ -23,7 +23,14 @@ namespace CodeGen.Natives
         static void Main(string[] args)
         {
             Generators.GenerateNatives();
-            Generators.GenerateGameEvents().GetAwaiter().GetResult();
+
+            // The game events are generated from files downloaded from GameTracking-CS2. --natives-only
+            // skips that, so the natives can be regenerated (and checked in CI) offline and without
+            // picking up unrelated game event changes.
+            if (!args.Contains("--natives-only"))
+            {
+                Generators.GenerateGameEvents().GetAwaiter().GetResult();
+            }
         }
     }
 }

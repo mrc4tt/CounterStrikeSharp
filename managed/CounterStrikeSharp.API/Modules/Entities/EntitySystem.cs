@@ -23,6 +23,12 @@ public static class EntitySystem
         }
     }
 
+    /// <summary>
+    /// Gets whether the entity system has been initialized. False until the first map is loading;
+    /// entity calls before that throw.
+    /// </summary>
+    public static bool IsInitialized => NativeAPI.IsEntitySystemInitialized();
+
     private const int MaxEntities = 32768;
     private const int MaxEntitiesPerChunk = 512;
     private const int MaxChunks = MaxEntities / MaxEntitiesPerChunk;

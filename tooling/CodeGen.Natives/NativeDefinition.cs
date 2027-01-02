@@ -19,6 +19,9 @@ class NativeDefinition
 
     public string ReturnType { get; init; }
 
+    /// <summary>Lines copied verbatim above the generated method (attributes, comments).</summary>
+    public string[] Annotations { get; init; } = Array.Empty<string>();
+
     public ulong Hash
     {
         get

@@ -33,7 +33,9 @@ void ReportHookRegistration(const char* name, void** vtable, int slot, bool ok, 
 
 // Logs one Info line with how many hooks ReportHookRegistration has seen so far.
 // Implemented in khook_verified.cpp.
-void LogHookSummary();
+// Logs an error when any hook failed to install. Returns how many are installed, for the
+// "Ready" line.
+int LogHookSummary();
 
 // Every hooks::Virtual, so Unload can detach them all (DetachAll) without each manager
 // having to list its members. Header-only: src/core/tests links this header without

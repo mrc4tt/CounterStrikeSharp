@@ -82,7 +82,7 @@ internal sealed class GeoIpDatabase : IDisposable
                 {
                     var bytes = await File.ReadAllBytesAsync(path, _cts.Token).ConfigureAwait(false);
                     _reader = Validate(bytes);
-                    _logger.LogInformation("GeoIP country database loaded ({Type}, built {Built:yyyy-MM-dd})",
+                    _logger.LogInformation("GeoIP: {Type} loaded (built {Built:yyyy-MM-dd})",
                         _reader.DatabaseType, _reader.BuildTime);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)

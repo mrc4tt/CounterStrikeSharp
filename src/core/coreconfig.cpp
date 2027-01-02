@@ -101,9 +101,9 @@ bool CCoreConfig::Init(char* conf_error, int conf_error_size)
             AutoUpdateURL = kDefaultAutoUpdateURL;
         }
         LogVerbosity = m_json.value("LogVerbosity", LogVerbosity);
+        ConsoleLogFormat = m_json.value("ConsoleLogFormat", ConsoleLogFormat);
         PluginGamedataAutoUpdate = m_json.value("PluginGamedataAutoUpdate", PluginGamedataAutoUpdate);
         GamedataCrashGuard = m_json.value("GamedataCrashGuard", GamedataCrashGuard);
-        CstvStopRecordFixEnabled = m_json.value("CstvStopRecordFixEnabled", CstvStopRecordFixEnabled);
         GamedataReportEnabled = m_json.value("GamedataReportEnabled", GamedataReportEnabled);
         GamedataReportURL = m_json.value("GamedataReportURL", GamedataReportURL);
         GamedataUploadEnabled = m_json.value("GamedataUploadEnabled", GamedataUploadEnabled);

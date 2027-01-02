@@ -26,16 +26,39 @@ public class Signatures
     [JsonPropertyName("linux")] public string? Linux { get; set; }
 }
 
-public class Offsets
+/// <summary>
+/// <see cref="Offsets"/> as upstream has it, with plain int values. A plugin compiled against
+/// upstream asks for "int Offsets.get_Windows()"; the runtime looks for that exact signature on
+/// Offsets first and then here, so both it and the nullable version below work. Not for new code.
+/// </summary>
+[System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+public abstract class UpstreamOffsets
+{
+    [JsonIgnore]
+    public int Windows
+    {
+        get => ((Offsets)this).Windows ?? 0;
+        set => ((Offsets)this).Windows = value;
+    }
+
+    [JsonIgnore]
+    public int Linux
+    {
+        get => ((Offsets)this).Linux ?? 0;
+        set => ((Offsets)this).Linux = value;
+    }
+}
+
+public class Offsets : UpstreamOffsets
 {
     // Nullable so "absent" and "slot 0" stay distinguishable. A non-nullable int
     // deserializes a missing key to 0, which is a VALID vtable index -
     // CEntityResourceManifest::AddResource is linux slot 0, windows slot 2 - so the two
     // cases could not be told apart: the validator called a correct entry broken, and
     // GetOffset silently returned slot 0 for an entry that had no offset at all.
-    [JsonPropertyName("windows")] public int? Windows { get; set; }
+    [JsonPropertyName("windows")] public new int? Windows { get; set; }
 
-    [JsonPropertyName("linux")] public int? Linux { get; set; }
+    [JsonPropertyName("linux")] public new int? Linux { get; set; }
 }
 
 public sealed class GameDataProvider : IStartupService
@@ -65,6 +88,9 @@ public sealed class GameDataProvider : IStartupService
             // Per-file breakdown collected for ONE combined summary line instead of
             // N "Successfully loaded …" lines (one per gamedata file) at boot.
             var fileBreakdown = new List<string>();
+            // Which file each entry's winning copy came from, for the report of entries that
+            // do not work (ValidateCurrentPlatformEntries).
+            var entryFiles = new Dictionary<string, string>();
 
             // Fixed order, because a duplicate key is resolved by "later file wins": core
             // gamedata.json first, then the rest by name. EnumerateFiles order is whatever the
@@ -107,6 +133,7 @@ public sealed class GameDataProvider : IStartupService
                     }
 
                     Methods[loadedMethod.Key] = loadedMethod.Value;
+                    entryFiles[loadedMethod.Key] = fileName;
                 }
 
                 _logger.LogDebug("Loaded {Count} game data entries from {Path}", loadedMethods.Count, filePath);
@@ -115,7 +142,7 @@ public sealed class GameDataProvider : IStartupService
 
             LoadedFiles = loadedFiles;
 
-            ValidateCurrentPlatformEntries(fileBreakdown);
+            ValidateCurrentPlatformEntries(fileBreakdown, entryFiles);
         }
         catch (Exception ex)
         {
@@ -188,7 +215,7 @@ public sealed class GameDataProvider : IStartupService
     // On success this is also the one boot line for gamedata: entry count, per-file breakdown,
     // and the signature/offset split. The signature count matches the native
     // "Gamedata: all N signatures resolve" line, which scans exactly those entries.
-    private void ValidateCurrentPlatformEntries(List<string> fileBreakdown)
+    private void ValidateCurrentPlatformEntries(List<string> fileBreakdown, Dictionary<string, string> entryFiles)
     {
         if (Methods == null || Methods.Count == 0)
         {
@@ -199,7 +226,7 @@ public sealed class GameDataProvider : IStartupService
         }
 
         bool linux = RuntimeInformation.IsOSPlatform(OSPlatform.Linux);
-        var broken = new List<string>();
+        var broken = new List<BrokenGameDataEntry>();
         int signatures = 0;
 
         foreach (var kv in Methods)
@@ -215,25 +242,74 @@ public sealed class GameDataProvider : IStartupService
 
             if (hasSig) signatures++;
             if (!hasSig && !hasOff)
-                broken.Add(kv.Key);
+            {
+                // Says which half is missing: an entry that has the other platform's value was
+                // not ported, one with neither is empty.
+                bool otherSig = sig != null && !string.IsNullOrWhiteSpace(linux ? sig.Windows : sig.Linux);
+                bool otherOff = off != null && (linux ? off.Windows : off.Linux).HasValue;
+                var kind = (sig != null, off != null) switch
+                {
+                    (true, true) => "signature/offset",
+                    (true, false) => "signature",
+                    (false, true) => "offset",
+                    _ => "empty entry",
+                };
+                var problem = otherSig || otherOff
+                    ? $"no {(linux ? "Linux" : "Windows")} value (has a {(linux ? "Windows" : "Linux")} one)"
+                    : "no value for either platform";
+                broken.Add(new BrokenGameDataEntry(kv.Key, kind, entryFiles.GetValueOrDefault(kv.Key, "?"), problem));
+            }
         }
 
         var platform = linux ? "Linux" : "Windows";
-        var summary = string.Format("{0} entries from {1} file(s) [{2}]: {3} signatures, {4} offsets",
+        var summary = string.Format("{0} entries from {1} file(s) ({2}): {3} signatures, {4} offsets",
             Methods.Count, fileBreakdown.Count, string.Join(", ", fileBreakdown), signatures, Methods.Count - signatures);
+
+        // Debug: the native core's one "Gamedata:" line already carries these totals (entries,
+        // files, signatures resolved, offsets). This adds the per-file breakdown.
+        _logger.LogDebug("Gamedata: {Summary}", summary);
 
         if (broken.Count > 0)
         {
-            _logger.LogInformation("Gamedata: {Summary}", summary);
-            _logger.LogWarning(
-                "{Count} game data entr{Suffix} have no {Platform} signature/offset and will throw if used: {Keys}",
-                broken.Count, broken.Count == 1 ? "y" : "ies", platform,
-                string.Join(", ", broken));
+            _logger.LogWarning("{Report}", FormatBrokenEntries(broken, Methods.Count, platform));
         }
-        else
-        {
-            _logger.LogInformation("Gamedata: {Summary}, all present for {Platform}", summary, platform);
-        }
+    }
+
+    internal readonly record struct BrokenGameDataEntry(string Key, string Kind, string File, string Problem);
+
+    /// <summary>
+    /// The report of gamedata entries that cannot work on this platform: one row per entry with
+    /// what it is, the file its winning copy is in and what is wrong with it, then who is
+    /// affected and what to do. A core entry breaks the framework function of that name for
+    /// every plugin; an entry from another file belongs to the plugin that ships that file.
+    /// </summary>
+    internal static string FormatBrokenEntries(IReadOnlyList<BrokenGameDataEntry> broken, int total, string platform)
+    {
+        int keyW = Math.Max("Entry".Length, broken.Max(b => b.Key.Length));
+        int kindW = Math.Max("Kind".Length, broken.Max(b => b.Kind.Length));
+        int fileW = Math.Max("File".Length, broken.Max(b => b.File.Length));
+        var format = "   {0,-" + keyW + "}  {1,-" + kindW + "}  {2,-" + fileW + "}  {3}";
+
+        var sb = new StringBuilder();
+        sb.AppendLine($"Gamedata: {broken.Count} of {total} entr{(broken.Count == 1 ? "y does" : "ies do")} not work on {platform} and will throw when used");
+        sb.AppendLine();
+        sb.AppendLine(string.Format(format, "Entry", "Kind", "File", "Problem"));
+        foreach (var entry in broken.OrderBy(b => IsCoreFile(b.File) ? 0 : 1).ThenBy(b => b.File, StringComparer.OrdinalIgnoreCase).ThenBy(b => b.Key, StringComparer.Ordinal))
+            sb.AppendLine(string.Format(format, entry.Key, entry.Kind, entry.File, entry.Problem));
+        sb.AppendLine();
+
+        var coreCount = broken.Count(b => IsCoreFile(b.File));
+        var pluginFiles = broken.Where(b => !IsCoreFile(b.File)).Select(b => b.File).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var affected = new List<string>();
+        if (coreCount > 0) affected.Add($"CounterStrikeSharp itself ({coreCount}): every plugin that uses these");
+        if (pluginFiles.Count > 0) affected.Add("the plugin(s) that ship " + string.Join(", ", pluginFiles));
+        sb.AppendLine("   Affected: " + string.Join("; ", affected));
+
+        var advice = new List<string>();
+        if (coreCount > 0) advice.Add("gamedata.json needs a newer version for this game build (it updates itself when AutoUpdateEnabled is on)");
+        if (pluginFiles.Count > 0) advice.Add("update the plugin, or get its gamedata file for this game build from its author");
+        sb.Append("   What to do: " + string.Join("; ", advice));
+        return sb.ToString();
     }
 }
 
@@ -424,7 +500,7 @@ public static class GameData
     // Deepest stack frame whose assembly is neither CounterStrikeSharp nor the BCL ->
     // the plugin (or its dependency) that asked for the key. Best-effort; null if the
     // call came from framework code with no plugin in the chain.
-    private static string? RequestingPluginName()
+    internal static string? RequestingPluginName()
     {
         try
         {

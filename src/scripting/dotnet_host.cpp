@@ -42,7 +42,6 @@
 #include <dlfcn.h>
 #endif
 
-#include <cassert>
 #include <iostream>
 #include <cstdlib>
 
@@ -72,7 +71,6 @@ void* get_export(void*, const char*);
 void* load_library(const char_t* path)
 {
     HMODULE h = ::LoadLibraryW(path);
-    assert(h != nullptr);
     return (void*)h;
 }
 
@@ -87,19 +85,64 @@ void* get_export(void* h, const char* name)
     return f;
 }
 #else
-void* load_library(const char_t* path)
+void* load_library(const char_t* path) { return dlopen(path, RTLD_LAZY | RTLD_LOCAL); }
+void* get_export(void* h, const char* name) { return dlsym(h, name); }
+#endif
+
+constexpr const char* kReleasesUrl = "https://github.com/mrc4tt/CounterStrikeSharp/releases";
+
+#ifdef _WINDOWS
+constexpr const char* kRuntimeZip = "counterstrikesharp-with-runtime-windows";
+#else
+constexpr const char* kRuntimeZip = "counterstrikesharp-with-runtime-linux";
+
+// True when the .NET runtime will find libicu. It looks for libicuuc and libicui18n with the major
+// version as suffix; a library it would find under another name only costs the fallback below.
+bool has_icu()
 {
-    void* h = dlopen(path, RTLD_LAZY | RTLD_LOCAL);
-    assert(h != nullptr);
-    return h;
+    auto opens = [](const std::string& name) {
+        void* h = dlopen(name.c_str(), RTLD_LAZY | RTLD_LOCAL);
+        if (h != nullptr) dlclose(h);
+        return h != nullptr;
+    };
+
+    for (int version = 200; version >= 50; --version)
+    {
+        const std::string suffix = ".so." + std::to_string(version);
+        if (opens("libicuuc" + suffix) && opens("libicui18n" + suffix)) return true;
+    }
+    return opens("libicuuc.so") && opens("libicui18n.so");
 }
-void* get_export(void* h, const char* name)
+
+// Without libicu the runtime ends the whole process ("Couldn't find a valid ICU package"), so the
+// server died at start before anything here could say why. Start it in invariant mode instead and
+// say what is missing. Anything the operator configured about this is left alone.
+void prepare_globalization()
 {
-    void* f = dlsym(h, name);
-    assert(f != nullptr);
-    return f;
+    for (const char* name :
+         { "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT", "DOTNET_SYSTEM_GLOBALIZATION_APPLOCALICU", "CLR_ICU_VERSION_OVERRIDE" })
+        if (std::getenv(name) != nullptr) return;
+
+    if (has_icu()) return;
+
+    setenv("DOTNET_SYSTEM_GLOBALIZATION_INVARIANT", "1", 1);
+    // Invariant mode refuses every named culture by default; plugins that create one would throw.
+    setenv("DOTNET_SYSTEM_GLOBALIZATION_PREDEFINED_CULTURES_ONLY", "0", 0);
+    CSSHARP_CORE_WARN("libicu is not installed: starting .NET without language support. Dates, numbers and sorting use one neutral "
+                      "format, and css_lang does not know any language.");
+    CSSHARP_CORE_WARN("To fix it, install libicu (Debian/Ubuntu: apt install libicu-dev) and restart the server.");
 }
 #endif
+
+// Versions in dotnet/host/fxr, for the message about a runtime that does not match.
+std::string list_runtimes(const std::filesystem::path& fxr_root)
+{
+    std::string found;
+    std::error_code ec;
+    for (const auto& entry : std::filesystem::directory_iterator(fxr_root, ec))
+        found += (found.empty() ? "" : ", ") + entry.path().filename().string();
+    return found.empty() ? "none" : found;
+}
 
 // <SnippetLoadHostFxr>
 // Using the nethost library, discover the location of hostfxr and get exports
@@ -112,7 +155,8 @@ bool load_hostfxr()
     const fs::path fxr_root = fs::path(base_dir) / "dotnet" / "host" / "fxr";
     if (!fs::exists(fxr_root) || !fs::is_directory(fxr_root))
     {
-        CSSHARP_CORE_CRITICAL("hostfxr root not found at {0}", fxr_root.string().c_str());
+        CSSHARP_CORE_CRITICAL("The .NET runtime is not installed: {} does not exist.", fxr_root.string());
+        CSSHARP_CORE_CRITICAL("This is the download without the runtime. Install {}-<version>.zip from {}", kRuntimeZip, kReleasesUrl);
         return false;
     }
 
@@ -140,10 +184,14 @@ bool load_hostfxr()
             if (lib == nullptr)
             {
 #ifdef _WINDOWS
-                CSSHARP_CORE_CRITICAL("Failed to load hostfxr library from: {0}", css::narrow(buffer).c_str());
+                CSSHARP_CORE_CRITICAL("The .NET runtime could not be loaded: {} (error {})", css::narrow(buffer), ::GetLastError());
 #else
-                CSSHARP_CORE_CRITICAL("Failed to load hostfxr library from: {0}", buffer.c_str());
+                const char* reason = dlerror();
+                CSSHARP_CORE_CRITICAL("The .NET runtime could not be loaded: {}", reason != nullptr ? reason : buffer);
 #endif
+                CSSHARP_CORE_CRITICAL(
+                    "The dotnet/ folder is incomplete or for another system. Delete it and install {}-<version>.zip from {}", kRuntimeZip,
+                    kReleasesUrl);
                 return false;
             }
 
@@ -178,12 +226,15 @@ bool load_hostfxr()
 
         if (env_version)
         {
-            CSSHARP_CORE_CRITICAL("Preferred hostfxr version {0} not found under {1}", preferred_version.c_str(),
-                                  fxr_root.string().c_str());
+            CSSHARP_CORE_CRITICAL("CSSHARP_HOSTFXR_VERSION asks for .NET {}, installed: {} ({})", preferred_version,
+                                  list_runtimes(fxr_root), fxr_root.string());
         }
         else
         {
-            CSSHARP_CORE_CRITICAL("Required hostfxr version {0} not found under {1}", preferred_version.c_str(), fxr_root.string().c_str());
+            CSSHARP_CORE_CRITICAL("This version needs .NET {}, installed: {} ({})", preferred_version, list_runtimes(fxr_root),
+                                  fxr_root.string());
+            CSSHARP_CORE_CRITICAL("This update needs a newer runtime. Delete the dotnet/ folder and install {}-<version>.zip from {}",
+                                  kRuntimeZip, kReleasesUrl);
         }
         return false;
     }
@@ -202,7 +253,9 @@ load_assembly_and_get_function_pointer_fn get_dotnet_load_assembly(const char_t*
     int rc = init_fptr(config_path, nullptr, &cxt);
     if (rc != 0 || cxt == nullptr)
     {
-        CSSHARP_CORE_CRITICAL("Init failed: {0:x}", rc);
+        CSSHARP_CORE_CRITICAL(
+            "The .NET runtime did not start (error 0x{:08x}). Delete the dotnet/ folder and install {}-<version>.zip from {}",
+            static_cast<uint32_t>(rc), kRuntimeZip, kReleasesUrl);
         close_fptr(cxt);
         return nullptr;
     }
@@ -250,6 +303,9 @@ bool CDotNetManager::Initialize()
             return false;
         }
         CSSHARP_CORE_DEBUG(".NET Runtime Initialised.");
+#ifndef _WINDOWS
+        prepare_globalization();
+#endif
         namespace css = counterstrikesharp;
 #if _WIN32
         const auto wide_str = std::wstring(css::widen(base_dir) + L"\\api\\CounterStrikeSharp.API.runtimeconfig.json");
@@ -330,7 +386,8 @@ bool CDotNetManager::Initialize()
     }
 
     m_running = true;
-    CSSHARP_CORE_INFO("CounterStrikeSharp.API Loaded Successfully.");
+    // Debug: the "Ready" line in mm_plugin.cpp is the one that says the start finished.
+    CSSHARP_CORE_DEBUG("CounterStrikeSharp.API Loaded Successfully.");
     return true;
 }
 
